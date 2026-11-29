@@ -249,7 +249,6 @@ int faceFps = 8;
 #define MIC_BURST_MIN_GAP_MS 130UL    // two bursts closer than this are one syllable
 #define SOUND_GROUP_GAP_MS 800UL      // silence this long ends a group of bursts -> command runs
 #define SOUND_SETTLE_AFTER_MOVE_MS 700UL // ignore the mic this long after the servos moved (motor noise)
-#define SOUND_WALK_DURATION_MS 6000UL // (kept for reference) old burst-command auto-stop
 
 // ---- Voice (phone dictation, taught words) ----
 #define VOICE_MOVE_DURATION_MS 5000UL    // "walk" / "left" / "right" / "back" stop by themselves after this

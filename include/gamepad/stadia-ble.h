@@ -243,8 +243,6 @@ inline void initStadiaPad() {
 static const char* stadiaDriveCmd = nullptr;   // the walking command the left stick started
 static bool stadiaLeaning = false;
 
-static bool stadiaIsDrive(const String& c) { return c == "cpg_trot" || c == "cpg_rev" || c == "spin_left" || c == "spin_right"; }
-
 static void stadiaRun(const char* cmd, const char* button) {
   studioLastPadButton = button;               // shown live on the /studio page
   studioLastPadMs = millis();

@@ -103,7 +103,6 @@ inline bool voiceInSpeech() { return vCore && vCore->inSpeech; }
 inline int voiceExamples(int slot) { return vCore ? vCore->templateCount(slot) : 0; }
 inline int voiceTeachSlot() { return vCore ? vCore->teachSlot : -1; }
 inline void voiceListen(bool on) { vGate = on; }
-inline float voiceLastDistance() { return vEvtDist; }
 
 inline void voiceSave() {
   File f = LittleFS.open("/cvoice.bin", "w");

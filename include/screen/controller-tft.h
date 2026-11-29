@@ -58,11 +58,6 @@ inline CtrlEmotion emotionFromFace(const String& faceIn) {
   return CE_HAPPY;   // happy, idle, stand, wave, cute, bow, ...
 }
 
-inline const char* emotionName(CtrlEmotion e) {
-  static const char* const n[] = {"offline", "happy", "love", "excited", "sad", "angry", "surprised", "sleepy", "thinking", "dead", "focused"};
-  return n[e];
-}
-
 static const int16_t FACE_LX = 30, FACE_RX = 74, FACE_EY = 34, FACE_MY = 64;
 
 inline void tftThickLine(ST7735_TFT& t, int x0, int y0, int x1, int y1, uint16_t c) {

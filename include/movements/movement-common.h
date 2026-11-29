@@ -19,8 +19,6 @@ enum ServoName : uint8_t {
   L4 = 7  // Rear-Left Foot   (180° = Down, 90° = Up)
 };
 
-const String ServoNames[] = {"R1", "R2", "L1", "L2", "R4", "R3", "L3", "L4"};
-
 inline int servoNameToIndex(const String& servo) {
   if (servo == "L1") return L1;
   if (servo == "L2") return L2;
@@ -146,14 +144,6 @@ inline void smoothMoveServosTo(const int targetAngles[8], int durationMs = 750) 
     }
     delayWithFace(stepMs);
   }
-}
-
-// Glide ONE servo to an angle (the other 7 hold still), cosine-eased.
-inline void glideServoTo(uint8_t channel, int angle, int durationMs) {
-  int targets[8];
-  for (int i = 0; i < 8; i++) targets[i] = currentServoAngles[i];
-  targets[channel] = angle;
-  smoothMoveServosTo(targets, durationMs);
 }
 
 // How long a glide should take for the biggest joint change: ~2.5 ms per degree, at least
