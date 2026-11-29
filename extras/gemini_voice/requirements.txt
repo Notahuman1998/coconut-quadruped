@@ -1,0 +1,5 @@
+google-genai>=2.3.0
+pyaudio>=0.2.14
+requests>=2.31.0
+pyserial>=3.5
+

@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sesame Robot 3D Kinematics, CPG & Fusion 360 STL Simulator</title>
+<style>
+  :root {
+    --bg: #1e1f22;
+    --panel: #282a2e;
+    --panel-border: #3a3d44;
+    --amber: #f5a623;
+    --amber-bright: #ffb838;
+    --cyan: #38bdf8;
+    
+    --green: #4ade80;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    height: 48px;
+    background: #16171a;
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .brand-badge {
+    background: var(--amber);
+    color: #111;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stl-btn {
+    background: #2b3543;
+    color: #e5e7eb;
+    border: 1px solid var(--cyan);
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .stl-btn:hover { background: var(--cyan); color: #111; }
+  .status-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--green);
+    background: rgba(74, 222, 128, 0.1);
+    border: 1px solid rgba(74, 222, 128, 0.3);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 275px 1fr 330px;
+    min-height: 0;
+  }
+  .sidebar-left, .sidebar-right {
+    background: var(--panel);
+    border-right: 1px solid var(--panel-border);
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sidebar-right {
+    border-right: none;
+    border-left: 1px solid var(--panel-border);
+  }
+  .card {
+    background: #1f2125;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .servo-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 38px;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    margin-bottom: 5px;
+  }
+  .servo-label {
+    font-family: ui-monospace, monospace;
+    color: #e5e7eb;
+  }
+  .servo-val {
+    font-family: ui-monospace, monospace;
+    text-align: right;
+    color: var(--amber);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--amber);
+    cursor: pointer;
+  }
+  .viewport {
+    position: relative;
+    background: #232529;
+    overflow: hidden;
+  }
+  #simCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #simCanvas:active { cursor: grabbing; }
+  .viewport-overlay-left {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cam-bar {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .overlay-btn {
+    background: rgba(30, 32, 36, 0.9);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    backdrop-filter: blur(6px);
+  }
+  .overlay-btn:hover, .overlay-btn.active {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .viewport-overlay-bottom {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .hint-box {
+    background: rgba(22, 23, 26, 0.86);
+    border: 1px solid var(--panel-border);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .gait-btn {
+    background: #25303d;
+    color: #e5e7eb;
+    border: 1px solid #384b61;
+    border-radius: 7px;
+    padding: 8px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    text-align: center;
+  }
+  .gait-btn:hover {
+    background: #2f4054;
+    border-color: var(--cyan);
+  }
+  .gait-btn.active {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+  }
+  .gait-btn.cpg {
+    background: #362819;
+    border-color: #85581A;
+    color: #fbd38d;
+  }
+  .gait-btn.cpg:hover {
+    background: #4a351f;
+    border-color: var(--amber);
+  }
+  .gait-btn.cpg.active {
+    background: var(--amber);
+    border-color: #fff;
+    color: #111;
+    box-shadow: 0 0 14px rgba(245, 166, 35, 0.55);
+  }
+  .cli-bar {
+    height: 44px;
+    background: #141518;
+    border-top: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .cli-prompt {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--amber);
+    font-weight: 700;
+  }
+  #cliInput {
+    flex: 1;
+    background: #1e2024;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-family: ui-monospace, monospace;
+    font-size: 12.5px;
+    outline: none;
+  }
+  #cliInput:focus { border-color: var(--amber); }
+  #cliLog {
+    font-family: ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--cyan);
+    min-width: 260px;
+    text-align: right;
+  }
+  #oscCanvas {
+    width: 100%;
+    height: 68px;
+    background: #141619;
+    border-radius: 6px;
+    border: 1px solid #2e3239;
+    display: block;
+  }
+  /* Modal for Fusion 360 STL Loader */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #222428;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    width: 480px;
+    max-width: 92vw;
+    padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal h3 { margin-bottom: 8px; font-size: 16px; color: var(--amber); }
+  .modal p { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
+  .stl-slot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #191b1e;
+    border: 1px solid #32353c;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
+  }
+  .stl-slot input[type="file"] { font-size: 11.5px; color: var(--muted); max-width: 220px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🤖 Sesame Robot 3D Simulator</span>
+    <span class="brand-badge">FREE 3D ORBIT + FUSION 360 STL</span>
+  </div>
+  <div class="header-right">
+    <button class="stl-btn" id="voiceBtn" style="border-color:var(--amber);">🎙️ Voice Control: OFF</button>
+    <button class="stl-btn" id="openStlModalBtn">📂 Load Fusion 360 STL Parts</button>
+    <div class="status-pill" id="statusPill">STATE: STAND | Pitch: +35° | Yaw: +25°</div>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT PANEL: LIVE 8-SERVO TELEMETRY & MANUAL SLIDERS -->
+  <div class="sidebar-left">
+    <div class="card">
+      <div class="card-title">
+        <span>8-DOF Servo Angles (0°–180°)</span>
+        <span style="color:var(--amber)">Live</span>
+      </div>
+      <div id="servoSliders"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>CPG Sinusoidal Oscilloscope</span>
+        <span style="color:var(--cyan)">50 Hz</span>
+      </div>
+      <canvas id="oscCanvas" width="230" height="68"></canvas>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:5px;display:flex;justify-content:space-between;">
+        <span style="color:#f5a623">■ Hip Yaw θ₁(t)</span>
+        <span style="color:#38bdf8">■ Foot Lift θ₂(t)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Camera & Simulation Controls</span></div>
+      <div class="servo-row">
+        <span class="servo-label">Elevation</span>
+        <input type="range" id="pitchSlider" min="-15" max="90" step="1" value="35">
+        <span class="servo-val" id="pitchVal">35°</span>
+      </div>
+      <div class="servo-row">
+        <span class="servo-label">Orbit Yaw</span>
+        <input type="range" id="yawSlider" min="-180" max="180" step="1" value="25">
+        <span class="servo-val" id="yawVal">25°</span>
+      </div>
+      <div class="servo-row">
+        <span class="servo-label">Sim Speed</span>
+        <input type="range" id="speedSlider" min="0.3" max="2.5" step="0.1" value="1.0">
+        <span class="servo-val" id="speedVal">1.0x</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: 3D ROBOT VIEWPORT -->
+  <div class="viewport">
+    <canvas id="simCanvas"></canvas>
+    <div class="viewport-overlay-left">
+      <div class="cam-bar">
+        <button class="overlay-btn" id="resetBtn">🔄 Reset</button>
+        <button class="overlay-btn" data-view="iso">📐 3D Iso</button>
+        <button class="overlay-btn" data-view="top">⬆️ Top-Down (90°)</button>
+        <button class="overlay-btn" data-view="front">👀 Front</button>
+        <button class="overlay-btn" data-view="side">➡️ Side</button>
+      </div>
+    </div>
+    <div class="viewport-overlay-bottom">
+      <div class="hint-box">🖱️ Left-Drag: Orbit 360° (Up to 90° Top View) • Right-Drag / Shift-Drag: Pan • Scroll: Zoom</div>
+      <div class="hint-box" id="poseMathBox">Pos: (0.0, 0.0) mm | Yaw: 0.0°</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: GAITS & POSES -->
+  <div class="sidebar-right">
+    <div class="card">
+      <div class="card-title">
+        <span>🔥 50Hz Sinusoidal CPG Gaits</span>
+        <span style="color:var(--amber)">Smooth</span>
+      </div>
+      <div class="btn-grid">
+        <button class="gait-btn cpg" data-cmd="lion">🦁 Lion Sprint</button>
+        <button class="gait-btn cpg" data-cmd="cpg_trot">🌊 CPG Trot</button>
+        <button class="gait-btn cpg" data-cmd="spin_left">🔄 Spin Left</button>
+        <button class="gait-btn cpg" data-cmd="spin_right">🔃 Spin Right</button>
+        <button class="gait-btn cpg" data-cmd="vortex" style="grid-column: span 2;">🌪️ Vortex Center Spin</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🕹️ Core Locomotion & Poses</span></div>
+      <div class="btn-grid">
+        <button class="gait-btn" data-cmd="forward">Walk Forward</button>
+        <button class="gait-btn" data-cmd="backward">Backward</button>
+        <button class="gait-btn" data-cmd="left">Turn Left</button>
+        <button class="gait-btn" data-cmd="right">Turn Right</button>
+        <button class="gait-btn" data-cmd="stand">Stand</button>
+        <button class="gait-btn" data-cmd="rest">Rest</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🐾 Quadruped Robotics Gaits</span></div>
+      <div class="btn-grid">
+        <button class="gait-btn" data-cmd="trot">🐎 Dynamic Trot</button>
+        <button class="gait-btn" data-cmd="bound">🐇 Cheetah Bound</button>
+        <button class="gait-btn" data-cmd="pace">🐪 Camel Pace</button>
+        <button class="gait-btn" data-cmd="crawl">🐢 Stable Crawl</button>
+        <button class="gait-btn" data-cmd="strafe_left">⬅️ Strafe Left</button>
+        <button class="gait-btn" data-cmd="strafe_right">➡️ Strafe Right</button>
+        <button class="gait-btn" data-cmd="prowl">🐈 Stealth Prowl</button>
+        <button class="gait-btn" data-cmd="moonwalk">🕺 Moonwalk</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🎭 Expressive Poses & Emotes</span></div>
+      <div class="btn-grid">
+        <button class="gait-btn" data-cmd="wave">👋 Wave</button>
+        <button class="gait-btn" data-cmd="dance">💃 Dance</button>
+        <button class="gait-btn" data-cmd="swim">🏊 Swim</button>
+        <button class="gait-btn" data-cmd="point">👉 Point</button>
+        <button class="gait-btn" data-cmd="pushup">💪 Pushup</button>
+        <button class="gait-btn" data-cmd="bow">🙇 Bow</button>
+        <button class="gait-btn" data-cmd="cute">🥺 Cute</button>
+        <button class="gait-btn" data-cmd="freaky">🤪 Freaky</button>
+        <button class="gait-btn" data-cmd="worm">🪱 Worm</button>
+        <button class="gait-btn" data-cmd="shake">🤝 Shake</button>
+        <button class="gait-btn" data-cmd="shrug">🤷 Shrug</button>
+        <button class="gait-btn" data-cmd="crab">🦀 Crab</button>
+        <button class="gait-btn" data-cmd="balance">⚖️ Balance</button>
+        <button class="gait-btn" data-cmd="bounce">🏀 Bounce</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM SERIAL CLI EMULATOR -->
+<div class="cli-bar">
+  <span class="cli-prompt">Serial CLI &gt;</span>
+  <input type="text" id="cliInput" placeholder="Type Serial command (e.g. 'rn ln', 'rn cpg', 'rn spl', 'rn wf', '0 90', 'all 90') and press Enter...">
+  <span id="cliLog">Ready (115200 baud simulated)</span>
+</div>
+
+<!-- MODAL: FUSION 360 STL LOADER -->
+<div class="modal-backdrop" id="stlModal">
+  <div class="modal">
+    <h3>📂 Load Real Fusion 360 STL Meshes</h3>
+    <p>
+      In <b>Autodesk Fusion 360</b>, right-click a component in the Browser tree &rarr; <b>Save As Mesh</b> &rarr; <b>STL (Binary or ASCII, mm)</b>.
+      Select your exported <code>.stl</code> files below to replace the built-in parts with your exact CAD geometry!
+    </p>
+    <div class="stl-slot">
+      <span>1. Robot Main Body / Frame (<code>.stl</code>)</span>
+      <input type="file" accept=".stl" id="stlBodyInput">
+    </div>
+    <div class="stl-slot">
+      <span>2. Hip / Coxa Bracket Link (<code>.stl</code>)</span>
+      <input type="file" accept=".stl" id="stlHipInput">
+    </div>
+    <div class="stl-slot">
+      <span>3. Lower Leg / Foot Link (<code>.stl</code>)</span>
+      <input type="file" accept=".stl" id="stlFootInput">
+    </div>
+    <div class="stl-slot">
+      <span>Scale Factor (if STL is big/small)</span>
+      <input type="number" id="stlScaleInput" value="1.0" step="0.1" style="width:80px;background:#111;color:#fff;border:1px solid #444;padding:4px;border-radius:4px;">
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:14px;">
+      <button class="overlay-btn" id="clearStlBtn">Restore Built-in CAD Mesh</button>
+      <button class="stl-btn" id="closeStlModalBtn">Done & Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. EXACT SESAME ROBOT JOINT DEFINITIONS & PHYSICAL MAPPING
+// ============================================================================
+const SERVO_META = [
+  { ch: 0, name: "R1 (FR Hip)", stand: 135 },
+  { ch: 1, name: "R2 (RR Hip)", stand: 45  },
+  { ch: 2, name: "L1 (FL Hip)", stand: 45  },
+  { ch: 3, name: "L2 (RL Hip)", stand: 135 },
+  { ch: 4, name: "R4 (RR Foot)", stand: 0  },
+  { ch: 5, name: "R3 (FR Foot)", stand: 180 },
+  { ch: 6, name: "L3 (FL Foot)", stand: 0  },
+  { ch: 7, name: "L4 (RL Foot)", stand: 180 }
+];
+
+let angles = [135, 45, 45, 135, 0, 180, 0, 180];
+let currentCommand = "";
+let simSpeed = 1.0;
+let frameDelay = 100;
+let gaitTime = 0;
+let robotPos = { x: 0, y: 0, z: 0, yaw: 0 };
+let oscHistory = [];
+
+// Custom Fusion 360 STL Mesh Storage
+let customMeshes = { body: null, hip: null, foot: null, scale: 1.0 };
+
+const slidersContainer = document.getElementById("servoSliders");
+SERVO_META.forEach((m) => {
+  const row = document.createElement("div");
+  row.className = "servo-row";
+  row.innerHTML = `
+    <span class="servo-label">${m.name}</span>
+    <input type="range" min="0" max="180" value="${m.stand}" id="slider_${m.ch}">
+    <span class="servo-val" id="val_${m.ch}">${m.stand}°</span>
+  `;
+  slidersContainer.appendChild(row);
+  row.querySelector("input").addEventListener("input", (e) => {
+    currentCommand = "";
+    updateActiveButtons();
+    setServo(m.ch, parseInt(e.target.value, 10));
+  });
+});
+
+function setServo(ch, deg) {
+  const clamped = Math.max(0, Math.min(180, Math.round(deg)));
+  angles[ch] = clamped;
+  const sl = document.getElementById(`slider_${ch}`);
+  const vl = document.getElementById(`val_${ch}`);
+  if (sl) sl.value = clamped;
+  if (vl) vl.textContent = clamped + "°";
+}
+
+function setAllServos(arr) {
+  for (let i = 0; i < 8; i++) setServo(i, arr[i]);
+}
+
+// ============================================================================
+// 2. EXACT C++ CPG & GAIT ENGINE IN JAVASCRIPT
+// ============================================================================
+const HIP_STAND  = [135.0, 45.0, 45.0, 135.0];
+const HIP_FWD    = [1.0, 1.0, -1.0, -1.0];
+const FOOT_STAND = [180.0, 0.0, 0.0, 180.0];
+const FOOT_LIFT  = [-1.0, 1.0, 1.0, -1.0];
+const HIP_CH     = [0, 1, 2, 3];
+const FOOT_CH    = [5, 4, 6, 7];
+
+function applyCpgFrame(phase, legOffsets, hipAmp, footAmp, crouchAmt, hipBias = [0,0,0,0]) {
+  for (let leg = 0; leg < 4; leg++) {
+    const phi = phase + legOffsets[leg];
+    const hipOffset = hipBias[leg] + hipAmp[leg] * Math.sin(phi);
+    const hipAngle = HIP_STAND[leg] + HIP_FWD[leg] * hipOffset;
+
+    const c = Math.cos(phi);
+    const liftWave = c > 0 ? c : 0;
+    const totalLift = crouchAmt[leg] + footAmp[leg] * liftWave;
+    const footAngle = FOOT_STAND[leg] + FOOT_LIFT[leg] * totalLift;
+
+    setServo(HIP_CH[leg], hipAngle);
+    setServo(FOOT_CH[leg], footAngle);
+  }
+}
+
+function updateGaitSimulation(dt) {
+  if (!currentCommand) return;
+  gaitTime += dt * simSpeed;
+  const t = gaitTime;
+  const stepPeriod = (frameDelay / 1000) * 4;
+
+  if (currentCommand === "stand") {
+    setAllServos([135, 45, 45, 135, 0, 180, 0, 180]);
+  } else if (currentCommand === "rest") {
+    setAllServos([90, 90, 90, 90, 90, 90, 90, 90]);
+  } else if (currentCommand === "cpg_trot") {
+    const phase = t * 2 * Math.PI * 1.8;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [26,26,26,26], [38,38,38,38], [0,0,0,0]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 28 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 28 * simSpeed;
+  } else if (currentCommand === "lion") {
+    const cycleT = t % 6.0;
+    if (cycleT < 1.2) {
+      const p = cycleT / 1.2;
+      applyCpgFrame(0, [0,0,0,0], [0,0,0,0], [0,0,0,0], [55*p, 65*p, 55*p, 65*p], [-25*p, -25*p, -25*p, -25*p]);
+    } else {
+      const sprintT = cycleT - 1.2;
+      const accel = Math.min(1.0, sprintT / 3.0);
+      const freq = 1.4 + 2.0 * accel;
+      const phase = sprintT * 2 * Math.PI * freq;
+      const stride = 26 + 14 * accel;
+      const lift = 45 + 15 * accel;
+      const crouch = 18 * (1 - 0.5 * accel);
+      applyCpgFrame(
+        phase,
+        [0, 1.35 * Math.PI, 0.35 * Math.PI, Math.PI],
+        [stride, stride + 4, stride, stride + 4],
+        [lift, lift + 5, lift, lift + 5],
+        [crouch, crouch + 5, crouch, crouch + 5]
+      );
+      const speed = (25 + 45 * accel) * simSpeed;
+      robotPos.x += Math.sin(robotPos.yaw) * dt * speed;
+      robotPos.z += Math.cos(robotPos.yaw) * dt * speed;
+    }
+  } else if (currentCommand === "spin_left" || currentCommand === "spin_right") {
+    const dir = currentCommand === "spin_left" ? 1 : -1;
+    const phase = t * 2 * Math.PI * 2.0;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [28*dir, 28*dir, -28*dir, -28*dir], [38,38,38,38], [5,5,5,5]);
+    robotPos.yaw += dir * dt * 0.95 * simSpeed;
+  } else if (currentCommand === "vortex") {
+    const accel = Math.min(1.0, (t % 5.0) / 3.5);
+    const freq = 1.4 + 2.0 * accel;
+    const phase = t * 2 * Math.PI * freq;
+    const amp = 20 + 14 * accel;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [amp, amp, -amp, -amp], [42,42,42,42], [10,10,10,10]);
+    robotPos.yaw += dt * (0.7 + 1.3 * accel) * simSpeed;
+  } else if (currentCommand === "forward" || currentCommand === "trot") {
+    const phase = t * 2 * Math.PI * (1.0 / stepPeriod);
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [25,25,25,25], [35,35,35,35], [0,0,0,0]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 22 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 22 * simSpeed;
+  } else if (currentCommand === "backward") {
+    const phase = -t * 2 * Math.PI * (1.0 / stepPeriod);
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [25,25,25,25], [35,35,35,35], [0,0,0,0]);
+    robotPos.x -= Math.sin(robotPos.yaw) * dt * 22 * simSpeed;
+    robotPos.z -= Math.cos(robotPos.yaw) * dt * 22 * simSpeed;
+  } else if (currentCommand === "left") {
+    const phase = t * 2 * Math.PI * 1.6;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [24,24,-24,-24], [34,34,34,34], [0,0,0,0]);
+    robotPos.yaw += dt * 0.75 * simSpeed;
+  } else if (currentCommand === "right") {
+    const phase = t * 2 * Math.PI * 1.6;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [-24,-24,24,24], [34,34,34,34], [0,0,0,0]);
+    robotPos.yaw -= dt * 0.75 * simSpeed;
+  } else if (currentCommand === "bound") {
+    const phase = t * 2 * Math.PI * 1.9;
+    applyCpgFrame(phase, [0, Math.PI, 0, Math.PI], [28,28,28,28], [45,45,45,45], [10,10,10,10]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 32 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 32 * simSpeed;
+  } else if (currentCommand === "pace") {
+    const phase = t * 2 * Math.PI * 1.7;
+    applyCpgFrame(phase, [0, 0, Math.PI, Math.PI], [25,25,25,25], [38,38,38,38], [0,0,0,0]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 24 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 24 * simSpeed;
+  } else if (currentCommand === "crawl") {
+    const phase = t * 2 * Math.PI * 1.0;
+    applyCpgFrame(phase, [0, Math.PI, 0.5*Math.PI, 1.5*Math.PI], [22,22,22,22], [35,35,35,35], [0,0,0,0]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 14 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 14 * simSpeed;
+  } else if (currentCommand === "strafe_left" || currentCommand === "strafe_right") {
+    const dir = currentCommand === "strafe_left" ? 1 : -1;
+    const phase = t * 2 * Math.PI * 1.8;
+    applyCpgFrame(phase, [0, Math.PI, Math.PI, 0], [20*dir, -20*dir, -20*dir, 20*dir], [36,36,36,36], [8,8,8,8]);
+    robotPos.x += Math.cos(robotPos.yaw) * dir * dt * 20 * simSpeed;
+    robotPos.z -= Math.sin(robotPos.yaw) * dir * dt * 20 * simSpeed;
+  } else if (currentCommand === "prowl") {
+    const phase = t * 2 * Math.PI * 0.9;
+    applyCpgFrame(phase, [0, Math.PI, 0.5*Math.PI, 1.5*Math.PI], [24,24,24,24], [30,30,30,30], [38,38,38,38]);
+    robotPos.x += Math.sin(robotPos.yaw) * dt * 12 * simSpeed;
+    robotPos.z += Math.cos(robotPos.yaw) * dt * 12 * simSpeed;
+  } else if (currentCommand === "moonwalk") {
+    const phase = -t * 2 * Math.PI * 1.5;
+    applyCpgFrame(phase, [0, 0.5*Math.PI, Math.PI, 1.5*Math.PI], [28,28,28,28], [32,32,32,32], [12,12,12,12]);
+    robotPos.x -= Math.sin(robotPos.yaw) * dt * 18 * simSpeed;
+    robotPos.z -= Math.cos(robotPos.yaw) * dt * 18 * simSpeed;
+  } else if (currentCommand === "wave") {
+    const w = Math.sin(t * 7) * 35;
+    setAllServos([135 + w, 45, 45, 135, 0, 50, 0, 180]);
+  } else if (currentCommand === "dance" || currentCommand === "bounce") {
+    const b = (Math.sin(t * 6) + 1) * 35;
+    const s = Math.cos(t * 3) * 25;
+    setAllServos([135+s, 45+s, 45+s, 135+s, b, 180-b, b, 180-b]);
+  } else if (currentCommand === "pushup") {
+    const p = (Math.sin(t * 4) + 1) * 42;
+    setAllServos([160, 45, 20, 135, 70, 180-p, p, 110]);
+  } else if (currentCommand === "bow") {
+    setAllServos([165, 45, 15, 135, 0, 100, 80, 180]);
+  } else if (currentCommand === "cute") {
+    const w = Math.sin(t * 8) * 18;
+    setAllServos([135+w, 65, 45-w, 115, 75, 150, 30, 105]);
+  } else if (currentCommand === "swim" || currentCommand === "worm") {
+    const w = Math.sin(t * 6) * 40;
+    setAllServos([90+w, 90-w, 90-w, 90+w, 90, 90, 90, 90]);
+  } else if (currentCommand === "point") {
+    setAllServos([175, 45, 45, 135, 0, 65, 0, 180]);
+  } else if (currentCommand === "crab") {
+    const c = Math.sin(t * 7) * 20;
+    setAllServos([90+c, 90-c, 90-c, 90+c, 35, 145, 35, 145]);
+  } else if (currentCommand === "balance") {
+    const b = Math.sin(t * 3) * 12;
+    setAllServos([135+b, 45, 45, 135-b, 0, 110, 0, 110]);
+  } else {
+    const w = Math.sin(t * 6) * 25;
+    setAllServos([135+w, 45-w, 45+w, 135-w, 25, 155, 25, 155]);
+  }
+}
+
+// ============================================================================
+// 3. FUSION 360 BINARY / ASCII .STL PARSER
+// ============================================================================
+function parseSTL(arrayBuffer) {
+  const dv = new DataView(arrayBuffer);
+  const isAscii = () => {
+    const header = new Uint8Array(arrayBuffer, 0, Math.min(256, arrayBuffer.byteLength));
+    const str = new TextDecoder().decode(header);
+    return str.trim().startsWith("solid") && str.includes("facet");
+  };
+
+  let tris = [];
+  if (!isAscii() && arrayBuffer.byteLength > 84) {
+    const numTris = dv.getUint32(80, true);
+    const step = Math.max(1, Math.floor(numTris / 900)); // decimate large CAD meshes for 60fps
+    for (let i = 0; i < numTris; i += step) {
+      const off = 84 + i * 50;
+      if (off + 50 > arrayBuffer.byteLength) break;
+      const nx = dv.getFloat32(off, true), ny = dv.getFloat32(off+4, true), nz = dv.getFloat32(off+8, true);
+      // Map Fusion 360 Z-up to Y-up
+      const v0 = { x: dv.getFloat32(off+12, true), y: dv.getFloat32(off+20, true), z: dv.getFloat32(off+16, true) };
+      const v1 = { x: dv.getFloat32(off+24, true), y: dv.getFloat32(off+32, true), z: dv.getFloat32(off+28, true) };
+      const v2 = { x: dv.getFloat32(off+36, true), y: dv.getFloat32(off+44, true), z: dv.getFloat32(off+40, true) };
+      tris.push({ verts: [v0, v1, v2], normal: { x: nx, y: nz, z: ny } });
+    }
+  } else {
+    const text = new TextDecoder().decode(arrayBuffer);
+    const regex = /vertex\s+([\d.eE+-]+)\s+([\d.eE+-]+)\s+([\d.eE+-]+)/g;
+    let match, pts = [];
+    while ((match = regex.exec(text)) !== null) {
+      pts.push({ x: parseFloat(match[1]), y: parseFloat(match[3]), z: parseFloat(match[2]) });
+    }
+    const numTris = Math.floor(pts.length / 3);
+    const step = Math.max(1, Math.floor(numTris / 900));
+    for (let i = 0; i < numTris; i += step) {
+      tris.push({ verts: [pts[i*3], pts[i*3+1], pts[i*3+2]] });
+    }
+  }
+
+  // Center mesh around its bounding box center
+  if (tris.length > 0) {
+    let minX=Infinity, minY=Infinity, minZ=Infinity, maxX=-Infinity, maxY=-Infinity, maxZ=-Infinity;
+    tris.forEach(t => t.verts.forEach(v => {
+      if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+      if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+      if (v.z < minZ) minZ = v.z; if (v.z > maxZ) maxZ = v.z;
+    }));
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+    tris.forEach(t => t.verts.forEach(v => { v.x -= cx; v.y -= cy; v.z -= cz; }));
+  }
+  return tris;
+}
+
+function bindStlInput(inputId, slotKey) {
+  document.getElementById(inputId).addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      customMeshes[slotKey] = parseSTL(ev.target.result);
+      document.getElementById("cliLog").textContent = `Loaded ${file.name} (${customMeshes[slotKey].length} tris)`;
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+bindStlInput("stlBodyInput", "body");
+bindStlInput("stlHipInput", "hip");
+bindStlInput("stlFootInput", "foot");
+
+document.getElementById("stlScaleInput").addEventListener("input", (e) => {
+  customMeshes.scale = parseFloat(e.target.value) || 1.0;
+});
+document.getElementById("openStlModalBtn").addEventListener("click", () => {
+  document.getElementById("stlModal").classList.add("open");
+});
+document.getElementById("closeStlModalBtn").addEventListener("click", () => {
+  document.getElementById("stlModal").classList.remove("open");
+});
+document.getElementById("clearStlBtn").addEventListener("click", () => {
+  customMeshes.body = null; customMeshes.hip = null; customMeshes.foot = null;
+  document.getElementById("cliLog").textContent = "Restored built-in Sesame CAD geometry";
+});
+
+// ============================================================================
+// 4. TRUE SPHERICAL 3D ORBIT CAMERA (LOOKING DOWN FROM ABOVE, UP TO 90° TOP VIEW)
+// ============================================================================
+const canvas = document.getElementById("simCanvas");
+const ctx = canvas.getContext("2d");
+
+// Default view: +35° elevation looking DOWN from above, +25° azimuth orbit
+let camYawDeg = 25;
+let camPitchDeg = 35;
+let camDist = 260;
+let panOffset = { x: 0, y: 24, z: 0 };
+let dragMode = null; // "orbit" or "pan"
+let lastMouse = { x: 0, y: 0 };
+
+function syncCameraUI() {
+  document.getElementById("pitchSlider").value = Math.round(camPitchDeg);
+  document.getElementById("pitchVal").textContent = Math.round(camPitchDeg) + "°";
+  document.getElementById("yawSlider").value = Math.round(camYawDeg);
+  document.getElementById("yawVal").textContent = Math.round(camYawDeg) + "°";
+  updateActiveButtons();
+}
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("mousedown", (e) => {
+  dragMode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener("mouseup", () => dragMode = null);
+window.addEventListener("mousemove", (e) => {
+  if (!dragMode) return;
+  const dx = e.clientX - lastMouse.x;
+  const dy = e.clientY - lastMouse.y;
+  lastMouse = { x: e.clientX, y: e.clientY };
+
+  if (dragMode === "orbit") {
+    camYawDeg = ((camYawDeg - dx * 0.45 + 540) % 360) - 180;
+    // Dragging mouse DOWN/UP tilts elevation smoothly from -15° up to +90° Top-Down!
+    camPitchDeg = Math.max(-15, Math.min(90, camPitchDeg + dy * 0.45));
+    syncCameraUI();
+  } else {
+    panOffset.x -= dx * 0.25;
+    panOffset.y += dy * 0.25;
+  }
+});
+
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  camDist = Math.max(100, Math.min(550, camDist + e.deltaY * 0.25));
+}, { passive: false });
+
+document.getElementById("pitchSlider").addEventListener("input", (e) => {
+  camPitchDeg = parseFloat(e.target.value);
+  syncCameraUI();
+});
+document.getElementById("yawSlider").addEventListener("input", (e) => {
+  camYawDeg = parseFloat(e.target.value);
+  syncCameraUI();
+});
+
+// Camera Preset Buttons (Iso, Top-Down 90°, Front, Side)
+document.querySelectorAll("[data-view]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const v = btn.dataset.view;
+    panOffset = { x: 0, y: 24, z: 0 };
+    if (v === "iso")   { camYawDeg = 28; camPitchDeg = 35; camDist = 250; }
+    if (v === "top")   { camYawDeg = 0;  camPitchDeg = 89; camDist = 270; }
+    if (v === "front") { camYawDeg = 0;  camPitchDeg = 18; camDist = 240; }
+    if (v === "side")  { camYawDeg = 90; camPitchDeg = 20; camDist = 250; }
+    syncCameraUI();
+  });
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  currentCommand = "stand";
+  robotPos = { x: 0, y: 0, z: 0, yaw: 0 };
+  panOffset = { x: 0, y: 24, z: 0 };
+  setAllServos([135, 45, 45, 135, 0, 180, 0, 180]);
+  syncCameraUI();
+});
+
+// True Look-At Perspective Projection (Camera above ground looking down at panOffset)
+function project3D(p, w, h) {
+  const theta = (camYawDeg * Math.PI) / 180;
+  const phi   = (camPitchDeg * Math.PI) / 180;
+
+  const dx = p.x - panOffset.x;
+  const dy = p.y - panOffset.y;
+  const dz = p.z - panOffset.z;
+
+  const sinT = Math.sin(theta), cosT = Math.cos(theta);
+  const sinP = Math.sin(phi),   cosP = Math.cos(phi);
+
+  // 1. Horizontal azimuth rotation around Y axis
+  const xCam = dx * cosT - dz * sinT;
+  const zHoriz = dx * sinT + dz * cosT;
+
+  // 2. Elevation tilt looking DOWN from +phi above the horizon:
+  // Points closer to camera (+zHoriz) appear LOWER on screen (-yCam) when looking from above!
+  const yCam = dy * cosP - zHoriz * sinP;
+  const zDepth = camDist - zHoriz * cosP - dy * sinP;
+
+  const safeZ = Math.max(15, zDepth);
+  const fov = Math.min(w, h) * 1.05;
+  return {
+    x: w / 2 + (xCam * fov) / safeZ,
+    y: h / 2 - (yCam * fov) / safeZ,
+    z: safeZ
+  };
+}
+
+function rotateRobotPoint(p, pos) {
+  const cy = Math.cos(pos.yaw), sy = Math.sin(pos.yaw);
+  return {
+    x: pos.x + p.x * cy + p.z * sy,
+    y: pos.y + p.y,
+    z: pos.z - p.x * sy + p.z * cy
+  };
+}
+
+// ============================================================================
+// 5. DETAILED SESAME CAD GEOMETRY & STL MESH RENDERER
+// ============================================================================
+function addCustomMesh(facesList, tris, center, rotYaw, rotPitch, baseColor) {
+  const cy = Math.cos(rotYaw), sy = Math.sin(rotYaw);
+  const cp = Math.cos(rotPitch), sp = Math.sin(rotPitch);
+  const sc = customMeshes.scale;
+
+  tris.forEach(t => {
+    const worldVerts = t.verts.map(v => {
+      const sx = v.x * sc, sy_ = v.y * sc, sz = v.z * sc;
+      let y1 = sy_ * cp - sz * sp;
+      let z1 = sy_ * sp + sz * cp;
+      let x2 = sx * cy + z1 * sy;
+      let z2 = -sx * sy + z1 * cy;
+      return rotateRobotPoint({ x: center.x + x2, y: center.y + y1, z: center.z + z2 }, robotPos);
+    });
+    facesList.push({ verts: worldVerts, color: baseColor });
+  });
+}
+
+// Tapered 3D Prism / CAD Block builder (allows sloped head turret & tapered legs!)
+function drawTaperedBox3D(facesList, center, bottomSize, topSize, rotYaw, rotPitch, colTop, colSide, colFront) {
+  const bhw = bottomSize.x / 2, bhd = bottomSize.z / 2;
+  const thw = topSize.x / 2,    thd = topSize.z / 2;
+  const hh  = bottomSize.y / 2;
+
+  const localVerts = [
+    {x:-bhw, y:-hh, z:-bhd}, {x:bhw, y:-hh, z:-bhd}, {x:thw, y:hh, z:-thd}, {x:-thw, y:hh, z:-thd},
+    {x:-bhw, y:-hh, z: bhd}, {x:bhw, y:-hh, z: bhd}, {x:thw, y:hh, z: thd}, {x:-thw, y:hh, z: thd}
+  ];
+  const cy = Math.cos(rotYaw), sy = Math.sin(rotYaw);
+  const cp = Math.cos(rotPitch), sp = Math.sin(rotPitch);
+
+  const worldVerts = localVerts.map(v => {
+    let y1 = v.y * cp - v.z * sp;
+    let z1 = v.y * sp + v.z * cp;
+    let x2 = v.x * cy + z1 * sy;
+    let z2 = -v.x * sy + z1 * cy;
+    return rotateRobotPoint({ x: center.x + x2, y: center.y + y1, z: center.z + z2 }, robotPos);
+  });
+
+  const boxFaces = [
+    { idx: [4,5,6,7], col: colFront },
+    { idx: [1,0,3,2], col: colSide },
+    { idx: [3,7,6,2], col: colTop },
+    { idx: [0,1,5,4], col: "#4a3712" },
+    { idx: [0,4,7,3], col: colSide },
+    { idx: [5,1,2,6], col: colSide }
+  ];
+
+  boxFaces.forEach(f => {
+    facesList.push({ verts: f.idx.map(i => worldVerts[i]), color: f.col });
+  });
+}
+
+function renderScene() {
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width || canvas.height !== rect.height) {
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+  }
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = "#222428";
+  ctx.fillRect(0, 0, w, h);
+
+  // 3D Floor Grid with X (Red) and Z (Blue) Reference Axes
+  const gridRange = 260, gridStep = 26;
+  for (let g = -gridRange; g <= gridRange; g += gridStep) {
+    const p1 = project3D({ x: g, y: 0, z: -gridRange }, w, h);
+    const p2 = project3D({ x: g, y: 0, z: gridRange }, w, h);
+    ctx.strokeStyle = g === 0 ? "#3b82f6" : "rgba(59, 130, 246, 0.28)";
+    ctx.lineWidth = g === 0 ? 1.8 : 1;
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+
+    const p3 = project3D({ x: -gridRange, y: 0, z: g }, w, h);
+    const p4 = project3D({ x: gridRange, y: 0, z: g }, w, h);
+    ctx.strokeStyle = g === 0 ? "#ef4444" : "rgba(59, 130, 246, 0.28)";
+    ctx.lineWidth = g === 0 ? 1.8 : 1;
+    ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
+  }
+
+  const liftFR = 180 - angles[5], liftRR = angles[4], liftFL = angles[6], liftRL = 180 - angles[7];
+  const avgLift = (liftFR + liftRR + liftFL + liftRL) / 4;
+  const bodyY = Math.max(16, 40 - avgLift * 0.26);
+
+  const facesList = [];
+
+  // 1. ROBOT CHASSIS & TAPERED HEAD TURRET (Custom STL or Built-in Sesame CAD)
+  if (customMeshes.body) {
+    addCustomMesh(facesList, customMeshes.body, { x: 0, y: bodyY + 8, z: 0 }, 0, 0, "#f59e0b");
+  } else {
+    // Gray lower servo tray
+    drawTaperedBox3D(facesList, { x: 0, y: bodyY, z: 0 }, { x: 54, y: 14, z: 64 }, { x: 58, y: 14, z: 68 }, 0, 0, "#9ca3af", "#71717a", "#888c94");
+    // Yellow chassis skirt
+    drawTaperedBox3D(facesList, { x: 0, y: bodyY - 7, z: 0 }, { x: 42, y: 4, z: 50 }, { x: 54, y: 4, z: 62 }, 0, 0, "#fbbf24", "#d97706", "#f59e0b");
+    // Yellow tapered Sesame head turret (matches the angled yellow head in your screenshot!)
+    drawTaperedBox3D(facesList, { x: 0, y: bodyY + 17, z: 2 }, { x: 34, y: 22, z: 44 }, { x: 24, y: 22, z: 32 }, 0, 0, "#fbbf24", "#d97706", "#f59e0b");
+    // Top ears / mounting tabs on Sesame head
+    drawTaperedBox3D(facesList, { x: -7, y: bodyY + 30, z: 2 }, { x: 5, y: 4, z: 14 }, { x: 5, y: 4, z: 12 }, 0, 0, "#fbbf24", "#d97706", "#f59e0b");
+    drawTaperedBox3D(facesList, { x:  7, y: bodyY + 30, z: 2 }, { x: 5, y: 4, z: 14 }, { x: 5, y: 4, z: 12 }, 0, 0, "#fbbf24", "#d97706", "#f59e0b");
+    // Dark OLED screen bezel on front
+    drawTaperedBox3D(facesList, { x: 0, y: bodyY + 17, z: 22 }, { x: 22, y: 11, z: 3 }, { x: 20, y: 11, z: 3 }, 0, 0, "#1f2937", "#111827", "#18181b");
+    // Animated Cyan OLED Eyes
+    drawTaperedBox3D(facesList, { x: -5, y: bodyY + 17, z: 23.6 }, { x: 4, y: 5, z: 1 }, { x: 4, y: 5, z: 1 }, 0, 0, "#38bdf8", "#0284c7", "#38bdf8");
+    drawTaperedBox3D(facesList, { x:  5, y: bodyY + 17, z: 23.6 }, { x: 4, y: 5, z: 1 }, { x: 4, y: 5, z: 1 }, 0, 0, "#38bdf8", "#0284c7", "#38bdf8");
+  }
+
+  // 2. 4 ARTICULATED 2-DOF LEGS (FR, RR, FL, RL)
+  const legConfigs = [
+    { name: "FR", sideX: -27, sideZ:  25, hipCh: 0, footCh: 5, standHip: 135, fwdSign:  1, footGround: 180, liftSign: -1, baseYaw: -0.65 },
+    { name: "RR", sideX: -27, sideZ: -25, hipCh: 1, footCh: 4, standHip: 45,  fwdSign:  1, footGround: 0,   liftSign:  1, baseYaw: -2.45 },
+    { name: "FL", sideX:  27, sideZ:  25, hipCh: 2, footCh: 6, standHip: 45,  fwdSign: -1, footGround: 0,   liftSign:  1, baseYaw:  0.65 },
+    { name: "RL", sideX:  27, sideZ: -25, hipCh: 3, footCh: 7, standHip: 135, fwdSign: -1, footGround: 180, liftSign: -1, baseYaw:  2.45 }
+  ];
+
+  legConfigs.forEach(leg => {
+    const hipDeltaDeg = (angles[leg.hipCh] - leg.standHip) * leg.fwdSign;
+    const hipYaw = leg.baseYaw + (hipDeltaDeg * Math.PI) / 180;
+
+    const footLiftDeg = (angles[leg.footCh] - leg.footGround) * leg.liftSign;
+    const footPitch = (footLiftDeg * Math.PI) / 180 * 0.75;
+
+    const dirX = Math.sin(hipYaw), dirZ = Math.cos(hipYaw);
+
+    // A. Hip Coxa Arch (Yellow)
+    const coxaPos = { x: leg.sideX + dirX * 12, y: bodyY + 7, z: leg.sideZ + dirZ * 12 };
+    if (customMeshes.hip) {
+      addCustomMesh(facesList, customMeshes.hip, coxaPos, hipYaw, 0, "#fbbf24");
+    } else {
+      drawTaperedBox3D(facesList, coxaPos, { x: 16, y: 11, z: 24 }, { x: 14, y: 11, z: 20 }, hipYaw, 0, "#fbbf24", "#d97706", "#f59e0b");
+    }
+
+    // B. Outer Foot Servo Block (Gray SG90/MG90S)
+    const servoPos = { x: leg.sideX + dirX * 22, y: bodyY - 2, z: leg.sideZ + dirZ * 22 };
+    drawTaperedBox3D(facesList, servoPos, { x: 13, y: 19, z: 16 }, { x: 13, y: 19, z: 16 }, hipYaw, footPitch * 0.45, "#a1a1aa", "#71717a", "#9ca3af");
+
+    // C. Tapered Yellow Lower Leg / Foot Link (Matches Sesame's triangular leg profile!)
+    const tibiaPos = {
+      x: leg.sideX + dirX * (25 + Math.sin(footPitch) * 14),
+      y: bodyY - 16 + Math.sin(footPitch) * 16,
+      z: leg.sideZ + dirZ * (25 + Math.sin(footPitch) * 14)
+    };
+    if (customMeshes.foot) {
+      addCustomMesh(facesList, customMeshes.foot, tibiaPos, hipYaw, footPitch, "#f59e0b");
+    } else {
+      drawTaperedBox3D(facesList, tibiaPos, { x: 7, y: 34, z: 8 }, { x: 14, y: 34, z: 16 }, hipYaw, footPitch, "#fbbf24", "#b45309", "#f59e0b");
+    }
+  });
+
+  // Painter's Algorithm Depth Sort
+  const projectedFaces = facesList.map(f => {
+    const pts = f.verts.map(v => project3D(v, w, h));
+    const avgZ = pts.reduce((acc, p) => acc + p.z, 0) / pts.length;
+    return { pts, avgZ, color: f.color };
+  });
+  projectedFaces.sort((a, b) => b.avgZ - a.avgZ);
+
+  projectedFaces.forEach(pf => {
+    ctx.fillStyle = pf.color;
+    ctx.strokeStyle = "rgba(20, 20, 22, 0.45)";
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(pf.pts[0].x, pf.pts[0].y);
+    for (let i = 1; i < pf.pts.length; i++) ctx.lineTo(pf.pts[i].x, pf.pts[i].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+// ============================================================================
+// 6. OSCILLOSCOPE & CLI CONTROLS
+// ============================================================================
+const oscCanvas = document.getElementById("oscCanvas");
+const oscCtx = oscCanvas.getContext("2d");
+
+function renderOscilloscope() {
+  oscHistory.push({ hip: angles[0], foot: 180 - angles[5] });
+  if (oscHistory.length > 115) oscHistory.shift();
+
+  oscCtx.clearRect(0, 0, oscCanvas.width, oscCanvas.height);
+  oscCtx.strokeStyle = "#262930";
+  oscCtx.beginPath(); oscCtx.moveTo(0, 34); oscCtx.lineTo(oscCanvas.width, 34); oscCtx.stroke();
+
+  oscCtx.strokeStyle = "#f5a623"; oscCtx.lineWidth = 1.8;
+  oscCtx.beginPath();
+  oscHistory.forEach((pt, idx) => {
+    const x = idx * 2, y = 64 - (pt.hip / 180) * 58;
+    if (idx === 0) oscCtx.moveTo(x, y); else oscCtx.lineTo(x, y);
+  });
+  oscCtx.stroke();
+
+  oscCtx.strokeStyle = "#38bdf8"; oscCtx.lineWidth = 1.8;
+  oscCtx.beginPath();
+  oscHistory.forEach((pt, idx) => {
+    const x = idx * 2, y = 62 - (pt.foot / 90) * 52;
+    if (idx === 0) oscCtx.moveTo(x, y); else oscCtx.lineTo(x, y);
+  });
+  oscCtx.stroke();
+}
+
+function updateActiveButtons() {
+  document.querySelectorAll(".gait-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.cmd === currentCommand);
+  });
+  document.getElementById("statusPill").textContent =
+    `STATE: ${currentCommand ? currentCommand.toUpperCase() : "STAND"} | Pitch: ${Math.round(camPitchDeg)}° | Yaw: ${Math.round(camYawDeg)}°`;
+  document.getElementById("poseMathBox").textContent =
+    `Pos: (${robotPos.x.toFixed(1)}, ${robotPos.z.toFixed(1)}) mm | Yaw: ${((robotPos.yaw * 180) / Math.PI).toFixed(1)}°`;
+}
+
+document.querySelectorAll(".gait-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const cmd = btn.dataset.cmd;
+    if (currentCommand === cmd && cmd !== "stand" && cmd !== "rest") {
+      currentCommand = "stand";
+    } else {
+      currentCommand = cmd;
+      gaitTime = 0;
+    }
+    updateActiveButtons();
+  });
+});
+
+document.getElementById("speedSlider").addEventListener("input", (e) => {
+  simSpeed = parseFloat(e.target.value);
+  document.getElementById("speedVal").textContent = simSpeed.toFixed(1) + "x";
+  updateActiveButtons();
+});
+
+const CLI_MAP = {
+  "run walk": "forward", "rn wf": "forward", "rn wb": "backward",
+  "rn tl": "left", "rn tr": "right", "run rest": "rest", "rn rs": "rest",
+  "run stand": "stand", "rn st": "stand", "rn wv": "wave", "rn dn": "dance",
+  "rn sw": "swim", "rn pt": "point", "rn pu": "pushup", "rn bw": "bow",
+  "rn ct": "cute", "rn fk": "freaky", "rn wm": "worm", "rn sk": "shake",
+  "rn sg": "shrug", "rn dd": "dead", "rn cb": "crab", "rn trt": "trot",
+  "rn bd": "bound", "rn pc": "pace", "rn cr": "crawl", "rn sl": "strafe_left",
+  "rn sr": "strafe_right", "rn bl": "balance", "rn mw": "moonwalk",
+  "rn pr": "prowl", "rn wg": "wiggle", "rn tw": "twist", "rn bc": "bounce",
+  "rn cpg": "cpg_trot", "rn ln": "lion", "rn spl": "spin_left",
+  "rn spr": "spin_right", "rn vx": "vortex"
+};
+
+document.getElementById("cliInput").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const raw = e.target.value.trim();
+  e.target.value = "";
+  if (!raw) return;
+
+  const log = document.getElementById("cliLog");
+  if (CLI_MAP[raw]) {
+    currentCommand = CLI_MAP[raw];
+    gaitTime = 0;
+    updateActiveButtons();
+    log.textContent = `Executed: ${raw} -> ${currentCommand}`;
+    return;
+  }
+  if (raw.startsWith("all ")) {
+    const deg = parseInt(raw.slice(4), 10);
+    if (!isNaN(deg)) {
+      currentCommand = "";
+      setAllServos(Array(8).fill(deg));
+      updateActiveButtons();
+      log.textContent = `All servos set to ${deg}°`;
+      return;
+    }
+  }
+  const parts = raw.split(/\s+/);
+  if (parts.length === 2) {
+    const ch = parseInt(parts[0], 10), deg = parseInt(parts[1], 10);
+    if (ch >= 0 && ch < 8 && !isNaN(deg)) {
+      currentCommand = "";
+      setServo(ch, deg);
+      updateActiveButtons();
+      log.textContent = `Servo ${ch} set to ${deg}°`;
+      return;
+    }
+  }
+  log.textContent = `Unknown CLI cmd: '${raw}'`;
+});
+
+// =====================================================================
+// BROWSER VOICE CONTROL (Web Speech API)
+// =====================================================================
+(function initVoiceControl() {
+  const voiceBtn = document.getElementById("voiceBtn");
+  const log = document.getElementById("cliLog");
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    voiceBtn.textContent = "🎙️ Voice Unsupported";
+    voiceBtn.disabled = true;
+    return;
+  }
+
+  const recognition = new SpeechRec();
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.lang = "en-US";
+  let listening = false;
+
+  const VOICE_KEYWORDS = [
+    ["lion", "lion"], ["sprint", "lion"], ["catch", "lion"], ["gallop", "lion"],
+    ["cpg", "cpg_trot"], ["smooth trot", "cpg_trot"],
+    ["vortex", "vortex"], ["cyclone", "vortex"],
+    ["spin left", "spin_left"], ["rotate left", "spin_left"],
+    ["spin right", "spin_right"], ["rotate right", "spin_right"], ["spin", "spin_left"],
+    ["strafe left", "strafe_left"], ["strafe right", "strafe_right"],
+    ["walk backward", "backward"], ["backward", "backward"], ["back", "backward"],
+    ["walk", "forward"], ["forward", "forward"], ["go", "forward"],
+    ["turn left", "left"], ["left", "left"],
+    ["turn right", "right"], ["right", "right"],
+    ["trot", "trot"], ["bound", "bound"], ["pace", "pace"], ["crawl", "crawl"],
+    ["balance", "balance"], ["moonwalk", "moonwalk"], ["prowl", "prowl"], ["sneak", "prowl"],
+    ["wiggle", "wiggle"], ["twist", "twist"], ["bounce", "bounce"], ["hop", "bounce"],
+    ["wave", "wave"], ["hello", "wave"], ["hi", "wave"],
+    ["dance", "dance"], ["swim", "swim"], ["point", "point"],
+    ["push up", "pushup"], ["pushup", "pushup"], ["bow", "bow"],
+    ["cute", "cute"], ["freaky", "freaky"], ["worm", "worm"],
+    ["shake", "shake"], ["shrug", "shrug"],
+    ["dead", "dead"], ["play dead", "dead"], ["bang", "dead"],
+    ["crab", "crab"], ["rest", "rest"], ["sleep", "rest"], ["lie down", "rest"],
+    ["stand", "stand"], ["stop", "stand"], ["halt", "stand"]
+  ];
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+    for (const [phrase, cmd] of VOICE_KEYWORDS) {
+      if (transcript.includes(phrase)) {
+        currentCommand = cmd;
+        gaitTime = 0;
+        updateActiveButtons();
+        log.textContent = `🎙️ Heard "${transcript}" -> ${cmd.toUpperCase()}`;
+        return;
+      }
+    }
+    log.textContent = `🎙️ Heard "${transcript}" (no matching gait)`;
+  };
+
+  recognition.onend = () => {
+    if (listening) {
+      try { recognition.start(); } catch (e) {}
+    }
+  };
+
+  voiceBtn.addEventListener("click", () => {
+    listening = !listening;
+    if (listening) {
+      try {
+        recognition.start();
+        voiceBtn.textContent = "🎙️ Voice: LISTENING...";
+        voiceBtn.style.background = "var(--amber)";
+        voiceBtn.style.color = "#111";
+        log.textContent = "🎙️ Say 'lion', 'spin left', 'moonwalk', 'dance', 'wave', 'stop'...";
+      } catch (e) {
+        listening = false;
+      }
+    } else {
+      recognition.stop();
+      voiceBtn.textContent = "🎙️ Voice Control: OFF";
+      voiceBtn.style.background = "#2b3543";
+      voiceBtn.style.color = "#e5e7eb";
+      log.textContent = "🎙️ Voice Control stopped";
+    }
+  });
+})();
+
+let lastTs = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+  updateGaitSimulation(dt);
+  renderScene();
+  renderOscilloscope();
+  if (currentCommand) updateActiveButtons();
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

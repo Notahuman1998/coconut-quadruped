@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coconut</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Meta Ray-Ban Display: 600x600 lens, black = see-through, 30 pictures per second.
+     No pointer: swipes move the highlight, a pinch chooses. Bright lines on black look best. */
+  :root { --c: #5ef0ff; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+    font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  #app { box-sizing: border-box; width: 100vmin; height: 100vmin; max-width: 600px; max-height: 600px; margin: 0 auto;
+    padding: 3vmin 3.4vmin 2.4vmin; display: flex; flex-direction: column; gap: 2vmin; }
+  header { display: flex; justify-content: space-between; align-items: center; height: 7vmin; }
+  #pill { display: flex; align-items: center; gap: 1.6vmin; font-size: 3.5vmin; font-weight: 700; color: #cfd8e6;
+    border: 0.35vmin solid #2c3646; border-radius: 5vmin; padding: 1vmin 2.6vmin 1vmin 1.8vmin; }
+  #dot { width: 2.4vmin; height: 2.4vmin; border-radius: 50%; background: #ff5d5d; box-shadow: 0 0 2vmin #ff5d5d; }
+  #dot.ok { background: #59ff8a; box-shadow: 0 0 2vmin #59ff8a; }
+  #dot.warn { background: #ffd23f; box-shadow: 0 0 2vmin #ffd23f; }
+  #title { font-size: 4.6vmin; font-weight: 900; letter-spacing: 0.5vmin; color: var(--c); }
+  main { flex: 1; position: relative; min-height: 0; }
+  #menu { position: absolute; inset: 0; display: grid; gap: 2.2vmin; }
+  .tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vmin;
+    border: 0.5vmin solid color-mix(in srgb, var(--c) 38%, #000); border-radius: 4.4vmin; color: #fff;
+    font-size: 4.3vmin; font-weight: 800; text-align: center; line-height: 1.1; transition: transform .12s, background .12s; }
+  .tile svg { width: 11vmin; height: 11vmin; stroke: var(--c); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tile small { font-size: 3vmin; font-weight: 600; color: #93a0b4; }
+  .tile:focus { border-color: var(--c); background: color-mix(in srgb, var(--c) 20%, #000); transform: scale(1.05);
+    box-shadow: 0 0 4vmin color-mix(in srgb, var(--c) 55%, transparent); }
+  .tile.sent { background: color-mix(in srgb, #59ff8a 35%, #000); border-color: #59ff8a; }
+  .tile.fail { background: color-mix(in srgb, #ff5d5d 35%, #000); border-color: #ff5d5d; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  /* Invisible cross of buttons for the live screens: a swipe that moves the highlight
+     off the middle one is read as "swipe that way" (for glasses that move focus instead of sending keys). */
+  #trap { position: absolute; inset: 0; display: none; opacity: 0; }
+  #trap button { position: absolute; width: 30%; height: 30%; }
+  body.live #menu { display: none; }
+  body.live canvas, body.live #trap { display: block; }
+  footer { height: 4.4vmin; font-size: 3.3vmin; color: #93a0b4; text-align: center; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span id="pill"><i id="dot"></i><span id="link">connecting</span></span><span id="title">COCONUT</span></header>
+  <main>
+    <div id="menu"></div>
+    <canvas id="cv" width="600" height="470"></canvas>
+    <div id="trap">
+      <button data-d="U" style="left:35%;top:0"></button><button data-d="L" style="left:0;top:35%"></button>
+      <button data-d="C" style="left:35%;top:35%"></button>
+      <button data-d="R" style="left:70%;top:35%"></button><button data-d="D" style="left:35%;top:70%"></button>
+    </div>
+  </main>
+  <footer id="hint"></footer>
+</div>
+<script>
+'use strict';
+// ============================================================================
+// COCONUT on the glasses. One file, no libraries.
+//   Menus are real buttons (DOM), the live screens (drive, head, games) draw on a canvas.
+//   Everything the robot does goes through relay.py on the laptop:  POST cmd / lean / crowd.
+//   Try it on a laptop: arrow keys = swipes, Enter = pinch, two quick Enters = back.
+// ============================================================================
+const $ = id => document.getElementById(id);
+const menu = $('menu'), cv = $('cv'), c = cv.getContext('2d'), hint = $('hint'), trap = $('trap');
+const W = 600, H = 470, TAU = Math.PI * 2;
+const CY = '#5ef0ff', PK = '#ff5d8f', YE = '#ffd23f', GR = '#59ff8a', PU = '#b48cff', RD = '#ff5d5d', DIM = '#93a0b4';
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const store = { get(k, d) { try { const v = localStorage.getItem('cg_' + k); return v === null ? d : +v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cg_' + k, v); } catch (e) {} } };
+
+// ---------------------------------------------------------------- robot link
+let robot = false, controller = false, online = false, crowd = { on: false, people: 0, votes: {}, left: 0, last: '' }, labels = {};
+async function api(path, body) {
+  try {
+    const r = await fetch(path, body === undefined ? undefined : { method: 'POST', body });
+    const j = await r.json();
+    online = true; controller = !!j.controller; robot = !!j.robot;
+    if (j.crowd) crowd = j.crowd;
+    if (j.labels) labels = j.labels;
+    pill(); return j;
+  } catch (e) { online = false; pill(); return { ok: false, why: 'laptop offline' }; }
+}
+function pill() {
+  $('dot').className = robot ? 'ok' : controller ? 'warn' : '';
+  $('link').textContent = !online ? 'laptop offline' : robot ? 'robot ready' : controller ? 'robot is off' : 'no controller';
+}
+let lastBot = 0;
+function bot(cmd, minGapMs = 0) {            // robot does a move (skipped if the last one was too recent)
+  const now = Date.now();
+  if (now - lastBot < minGapMs) return Promise.resolve({ ok: false });
+  lastBot = now; return api('cmd', cmd);
+}
+let lastLean = 0;
+function lean(p, r) { const now = Date.now(); if (now - lastLean < 200) return; lastLean = now; api('lean', Math.round(p) + ' ' + Math.round(r)); }
+setInterval(() => api('state'), 2500); api('state');
+
+// ---------------------------------------------------------------- sound (tiny beeps, off if the browser refuses)
+let AC = null;
+function beep(f, d = 0.08, v = 0.12) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+
+// ---------------------------------------------------------------- head tilt (glasses motion sensor)
+// tilt() gives degrees: p > 0 = nod forward, r > 0 = right ear down, measured from where you looked when you pinched.
+const O = { ok: false, b: 0, g: 0, zb: 0, zg: 0, at: 0, zero: true, sim: { p: 0, r: 0 }, started: false, fp: store.get('fp', 1), fr: store.get('fr', 1) };
+const wrap = a => ((a + 540) % 360) - 180;
+function startHead() {
+  O.zero = true; O.sim.p = O.sim.r = 0;
+  if (O.started) return; O.started = true;
+  const on = e => { if (e.beta == null || e.gamma == null) return; O.ok = true; O.b = e.beta; O.g = e.gamma; O.at = Date.now(); if (O.zero) { O.zb = O.b; O.zg = O.g; O.zero = false; } };
+  try {
+    const D = window.DeviceOrientationEvent;
+    if (D && D.requestPermission) D.requestPermission().then(s => { if (s === 'granted') addEventListener('deviceorientation', on); }).catch(() => {});
+    else addEventListener('deviceorientation', on);
+  } catch (e) {}
+}
+function tilt() {
+  if (O.ok && Date.now() - O.at < 1200) return { p: clamp(wrap(O.b - O.zb) * O.fp, -45, 45), r: clamp(wrap(O.g - O.zg) * O.fr, -45, 45), live: true };
+  return { p: O.sim.p, r: O.sim.r, live: false };
+}
+function simTilt(d) {                         // no sensor (laptop): swipes tilt instead
+  if (d === 'U') O.sim.p = clamp(O.sim.p + 10, -30, 30); if (d === 'D') O.sim.p = clamp(O.sim.p - 10, -30, 30);
+  if (d === 'R') O.sim.r = clamp(O.sim.r + 10, -30, 30); if (d === 'L') O.sim.r = clamp(O.sim.r - 10, -30, 30);
+}
+
+// ---------------------------------------------------------------- icons (24 x 24 line drawings)
+const IC = {
+  hand: 'M7 12V6.5a1.5 1.5 0 0 1 3 0V11m0-5.5a1.5 1.5 0 0 1 3 0V11m0-4a1.5 1.5 0 0 1 3 0v5m0-2.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.4 14.5a1.5 1.5 0 0 1 2.5-1.6L7 14.5',
+  note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  star: 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z',
+  zig: 'M2.5 12l3.2-5 4.2 10 4.2-10 4.2 10 3.2-5',
+  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5z',
+  up: 'M12 20V5m-6.5 6.5L12 5l6.5 6.5',
+  stop: 'M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3zM8.5 12h7',
+  back: 'M14.5 5l-7 7 7 7',
+  drive: 'M12 3v18M3 12h18M12 3L9 6m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3',
+  head: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM4.5 6.5a9.5 9.5 0 0 0 0 11M19.5 6.5a9.5 9.5 0 0 1 0 11',
+  game: 'M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7.2 2.4H9.2A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4zM6.5 12h3.5M8.2 10.3v3.4M15.5 11.2h.01M18 13h.01',
+  crowd: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M13.5 15.2A5.6 5.6 0 0 1 22 20',
+  eye: 'M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  beat: 'M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 20h16M7 17h.01M17 17h.01',
+  ball: 'M3 17h18M12 17v4M12 6a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  wheel: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
+  bow: 'M5 6a7 7 0 0 0 14 0M12 13v8M8 21h8',
+  fist: 'M7 10V7a2 2 0 0 1 4 0m0 0a2 2 0 0 1 4 0m0 0a2 2 0 0 1 4 1v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-3a2 2 0 0 1 2-1h6',
+  tilt: 'M4 16L20 8M12 12v8M8 20h8M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  steer: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM3.5 10.5l6.2 1M20.5 10.5l-6.2 1M12 14.5V21',
+};
+const svg = n => `<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
+
+// ============================================================================
+// SCREENS.  Menus: { cols, tiles: [[label, icon, colour, action, small text]] }
+//           action = 'robot command'  or  '>screen'  to open another screen.
+//           Live:  { live: true, enter, exit, tick(dt), draw, dir(d), pinch, hint }
+// ============================================================================
+const S = {};
+S.home = { cols: 3, hint: 'swipe to move \u00B7 pinch to choose', tiles: [
+  ['Moves', 'hand', CY, '>moves'], ['Drive', 'drive', GR, '>drive'], ['Head', 'head', PU, '>headmenu'],
+  ['Games', 'game', YE, '>games'], ['Crowd', 'crowd', PK, '>crowd'], ['STOP', 'stop', RD, 'stop'] ] };
+S.moves = { cols: 3, title: 'MOVES', hint: 'pinch = do it', tiles: [
+  ['Wave L', 'hand', CY, 'wave_left'], ['Dance', 'note', PK, 'dance'], ['Wave R', 'hand', CY, 'wave_right'],
+  ['Party', 'star', YE, 'party'], ['STOP', 'stop', RD, 'stop'], ['Wiggle', 'zig', GR, 'wiggle'],
+  ['Sit', 'moon', PU, 'rest'], ['Back', 'back', DIM, '>home'], ['Stand', 'up', PU, 'stand'] ] };
+S.headmenu = { cols: 3, title: 'HEAD', hint: 'move your head to move the robot', tiles: [
+  ['Lean', 'tilt', PU, '>lean', 'robot copies you'], ['Steer', 'steer', GR, '>steer', 'nod = walk'], ['Back', 'back', DIM, '>home'] ] };
+S.games = { cols: 3, title: 'GAMES', hint: 'pick a game', tiles: [
+  ['Says', 'eye', CY, '>says', 'memory'], ['Beat', 'beat', PK, '>beat', 'swipe dance'], ['Balance', 'ball', PU, '>balance', 'head tilt'],
+  ['Wheel', 'wheel', YE, '>wheel', 'party dares'], ['Back', 'back', DIM, '>home'] ] };
+
+// ---------------------------------------------------------------- canvas helpers
+function txt(s, x, y, size, col = '#fff', al = 'center', weight = 800) { c.font = `${weight} ${size}px system-ui, -apple-system, Arial, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y); }
+function glow(col, w, f) { c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = 0.22; c.lineWidth = w * 3; f(); c.stroke(); c.globalAlpha = 1; c.lineWidth = w; f(); c.stroke(); }
+function ring(x, y, r, col, w = 4) { glow(col, w, () => { c.beginPath(); c.arc(x, y, Math.max(0.5, r), 0, TAU); }); }
+function disc(x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, Math.max(0.5, r), 0, TAU); c.fill(); }
+function box(x, y, w, h, r, col, fill) { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } glow(col, 3, () => { c.beginPath(); c.roundRect(x, y, w, h, r); }); }
+const ROT = { U: 0, R: Math.PI / 2, D: Math.PI, L: -Math.PI / 2 };
+function arrow(x, y, d, s, col, fill) {       // d: U D L R
+  c.save(); c.translate(x, y); c.rotate(ROT[d]);
+  const p = () => { c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.8, 0); c.lineTo(s * 0.32, 0); c.lineTo(s * 0.32, s); c.lineTo(-s * 0.32, s); c.lineTo(-s * 0.32, 0); c.lineTo(-s * 0.8, 0); c.closePath(); };
+  if (fill) { p(); c.fillStyle = fill; c.fill(); }
+  glow(col, 3.5, p); c.restore();
+}
+
+// ---------------------------------------------------------------- DRIVE: swipes walk and turn
+const DRV = { U: ['forward', 'walk'], D: ['backward', 'back'], L: ['left', 'turn'], R: ['right', 'turn'] };
+S.drive = { live: true, title: 'DRIVE', hint: 'swipe = go \u00B7 pinch = stop \u00B7 2 pinches = back', last: '', at: 0,
+  enter() { this.last = ''; },
+  dir(d) { this.last = d; this.at = Date.now(); bot(DRV[d][0]); beep(660, 0.05); },
+  pinch() { this.last = 'S'; this.at = Date.now(); bot('stop'); beep(330, 0.1); },
+  draw() {
+    const on = k => this.last === k && Date.now() - this.at < 600, P = { U: [300, 95], D: [300, 375], L: [130, 235], R: [470, 235] };
+    for (const k in P) { const [x, y] = P[k]; box(x - 70, y - 62, 140, 124, 26, on(k) ? CY : '#3a4558', on(k) ? 'rgba(94,240,255,.2)' : null); arrow(x, y - 14, k, 30, on(k) ? '#fff' : CY); txt(DRV[k][1], x, y + 40, 22, on(k) ? '#fff' : DIM); }
+    box(230, 173, 140, 124, 26, on('S') ? RD : '#7a2a2a', on('S') ? 'rgba(255,93,93,.3)' : null); txt('STOP', 300, 235, 34, on('S') ? '#fff' : RD, 'center', 900);
+  } };
+
+// ---------------------------------------------------------------- HEAD LEAN: the robot's body copies your head
+function headPad(t, col, labels) {
+  ring(300, 225, 170, '#3a4558', 3); ring(300, 225, 60, '#2c3646', 2);
+  c.strokeStyle = '#2c3646'; c.lineWidth = 2; c.beginPath(); c.moveTo(130, 225); c.lineTo(470, 225); c.moveTo(300, 55); c.lineTo(300, 395); c.stroke();
+  if (labels) { txt(labels[0], 300, 78, 22, DIM); txt(labels[1], 300, 372, 22, DIM); txt(labels[2], 168, 225, 22, DIM); txt(labels[3], 432, 225, 22, DIM); }
+  const x = 300 + clamp(t.r / 30, -1, 1) * 150, y = 225 - clamp(t.p / 30, -1, 1) * 150;
+  disc(x, y, 22, col); ring(x, y, 30, col, 3);
+  txt(t.live ? `nod ${Math.round(t.p)}°   tilt ${Math.round(t.r)}°` : 'no head sensor here: swipes tilt instead', 300, 440, 20, t.live ? DIM : YE, 'center', 600);
+}
+function headKeys(d) {                         // sensor working: up / down swipes flip a direction that feels backwards
+  if (!tilt().live) return simTilt(d);
+  if (d === 'U') { O.fp = -O.fp; store.set('fp', O.fp); } else if (d === 'D') { O.fr = -O.fr; store.set('fr', O.fr); }
+}
+S.lean = { live: true, title: 'HEAD LEAN', hint: 'pinch = centre \u00B7 2 pinches = back',
+  enter() { startHead(); },
+  dir: headKeys,
+  pinch() { O.zero = true; O.sim.p = O.sim.r = 0; beep(520, 0.06); },
+  tick() { const t = tilt(); lean(clamp(t.p, -30, 30), clamp(t.r, -30, 30)); },
+  draw() { headPad(tilt(), PU); txt('Coconut leans the way you lean', 300, 22, 22, '#fff', 'center', 700); } };
+
+// ---------------------------------------------------------------- HEAD STEER: nod = walk, tilt = turn
+S.steer = { live: true, title: 'HEAD STEER', hint: 'pinch = stop + centre \u00B7 2 pinches = back', zone: '', sent: 0,
+  enter() { startHead(); this.zone = ''; },
+  exit() { if (this.zone) bot('stop'); },
+  dir: headKeys,
+  pinch() { O.zero = true; O.sim.p = O.sim.r = 0; this.zone = ''; bot('stop'); beep(330, 0.1); },
+  tick() {
+    const t = tilt(), now = Date.now();
+    let z = '';
+    if (Math.abs(t.r) > 14 && Math.abs(t.r) >= Math.abs(t.p)) z = t.r > 0 ? 'right' : 'left';
+    else if (t.p > 12) z = 'forward'; else if (t.p < -12) z = 'backward';
+    if (z !== this.zone) { this.zone = z; this.sent = now; bot(z || 'stop'); beep(z ? 660 : 330, 0.05); }
+    else if (z && now - this.sent > 1500) { this.sent = now; bot(z); }      // still tilted: keep going
+  },
+  draw() { headPad(tilt(), GR, ['WALK', 'BACK', 'LEFT', 'RIGHT']); txt(this.zone ? this.zone.toUpperCase() : 'level = stand still', 300, 22, 24, this.zone ? GR : '#fff'); } };
+
+// ---------------------------------------------------------------- GAME 1: COCONUT SAYS (watch the robot, repeat with swipes)
+const SAYS = { L: ['wave_left', 'left leg wave'], R: ['wave_right', 'right leg wave'], U: ['bow', 'bow'], D: ['wiggle', 'wiggle'] };
+S.says = { live: true, title: 'COCONUT SAYS', hint: '2 pinches = back', run: 0,
+  enter() { this.best = store.get('says', 0); this.start(); },
+  exit() { this.run++; },
+  start() { this.seq = []; this.score = 0; this.round(); },
+  async round() {
+    const me = ++this.run;
+    this.seq.push('LRUD'[Math.random() * 4 | 0]); this.phase = 'watch'; this.pos = 0; this.withRobot = robot;
+    await wait(900); if (me !== this.run) return;
+    for (let i = 0; i < this.seq.length; i++) {
+      this.pos = i; this.show = this.seq[i]; this.showAt = Date.now(); beep(440 + 110 * 'LRUD'.indexOf(this.seq[i]), 0.12);
+      if (this.withRobot) bot(SAYS[this.seq[i]][0]);
+      await wait(this.withRobot ? 2700 : 850); if (me !== this.run) return;
+    }
+    this.phase = 'input'; this.pos = 0; this.show = ''; beep(880, 0.15);
+  },
+  dir(d) {
+    if (this.phase !== 'input') return;
+    this.show = d; this.showAt = Date.now();
+    if (d !== this.seq[this.pos]) { this.phase = 'over'; this.want = this.seq[this.pos]; beep(160, 0.4); bot('shrug'); if (this.score > this.best) { this.best = this.score; store.set('says', this.best); } return; }
+    beep(440 + 110 * 'LRUD'.indexOf(d), 0.1);
+    if (++this.pos === this.seq.length) { this.score++; this.phase = 'good'; const me = this.run; wait(900).then(() => { if (me === this.run) this.round(); }); }
+  },
+  pinch() { if (this.phase === 'over') this.start(); },
+  draw() {
+    const lit = d => this.show === d && Date.now() - this.showAt < 500, hideArrows = this.phase === 'watch' && this.withRobot;
+    const P = { U: [300, 150], D: [300, 330], L: [190, 240], R: [410, 240] }, col = { L: CY, R: PK, U: YE, D: GR };
+    txt(`round ${this.seq.length}`, 30, 24, 22, DIM, 'left'); txt(`best ${this.best}`, 570, 24, 22, DIM, 'right');
+    const head = { watch: hideArrows ? 'WATCH THE ROBOT' : 'WATCH', input: 'YOUR TURN', good: 'YES!', over: 'WRONG!' }[this.phase];
+    txt(head, 300, 62, 38, { watch: YE, input: '#fff', good: GR, over: RD }[this.phase], 'center', 900);
+    for (const k in P) { const [x, y] = P[k], on = lit(k) && !hideArrows; arrow(x, y, k, 34, col[k], on ? col[k] : null); }
+    for (const k in P) { const [x, y] = P[k]; txt(SAYS[k][1], x + (k === 'L' ? -64 : k === 'R' ? 64 : 0), y + (k === 'U' ? -52 : k === 'D' ? 54 : 50), 18, DIM, 'center', 600); }
+    const n = this.seq.length, x0 = 300 - (n - 1) * 13;
+    for (let i = 0; i < n; i++) disc(x0 + i * 26, 425, 8, this.phase === 'watch' ? (i <= this.pos ? YE : '#2c3646') : (i < this.pos ? GR : '#2c3646'));
+    if (this.phase === 'over') { txt(`it was ${SAYS[this.want][1]}`, 300, 240, 22, '#fff'); txt('pinch = play again', 300, 455, 20, YE); }
+  } };
+
+// ---------------------------------------------------------------- GAME 2: BEAT (arrows fall, swipe them on the line; the robot dances)
+S.beat = { live: true, title: 'BEAT', hint: '2 pinches = back',
+  enter() { this.best = store.get('beat', 0); this.start(); },
+  exit() { this.phase = 'off'; bot('stop'); },
+  start() {
+    this.notes = []; let t = 2.2;
+    while (t < 36) { this.notes.push({ d: 'LDUR'[Math.random() * 4 | 0], t, s: 0 }); t += lerp(0.78, 0.44, t / 36); }
+    this.t = 0; this.score = 0; this.combo = 0; this.maxCombo = 0; this.hits = 0; this.phase = 'play'; this.word = ''; this.wordAt = 0; this.danceAt = -99;
+  },
+  judge(w, col) { this.word = w; this.wordCol = col; this.wordAt = this.t; },
+  dir(d) {
+    if (this.phase !== 'play') return;
+    const n = this.notes.find(n => !n.s && Math.abs(n.t - this.t) < 0.3);
+    if (!n) return;
+    if (n.d === d) { const near = Math.abs(n.t - this.t) < 0.12; n.s = 1; this.hits++; this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); this.score += (near ? 150 : 100) + this.combo * 5; this.judge(near ? 'PERFECT' : 'GOOD', near ? YE : GR); beep(near ? 990 : 780, 0.06); }
+    else { n.s = 2; this.combo = 0; this.judge('MISS', RD); beep(170, 0.12); }
+  },
+  pinch() { if (this.phase === 'over') this.start(); },
+  tick(dt) {
+    if (this.phase !== 'play') return;
+    this.t += dt;
+    if (this.t - this.danceAt > 9) { this.danceAt = this.t; bot('dance'); }       // keep Coconut dancing
+    for (const n of this.notes) if (!n.s && this.t - n.t > 0.3) { n.s = 2; this.combo = 0; this.judge('MISS', RD); }
+    if (this.t > 37.5) {
+      this.phase = 'over'; this.pct = Math.round(100 * this.hits / this.notes.length);
+      if (this.score > this.best) { this.best = this.score; store.set('beat', this.best); }
+      bot(this.pct >= 70 ? 'party' : 'shrug');
+    }
+  },
+  draw() {
+    const LX = { L: 135, D: 245, U: 355, R: 465 }, col = { L: CY, D: GR, U: YE, R: PK }, Y = 385;
+    txt(String(this.score), 30, 26, 30, '#fff', 'left', 900); txt(`best ${this.best}`, 570, 26, 20, DIM, 'right');
+    if (this.phase === 'over') {
+      txt(this.pct >= 70 ? 'NICE MOVES!' : 'KEEP PRACTISING', 300, 150, 40, this.pct >= 70 ? GR : YE, 'center', 900);
+      txt(`${this.pct}% hit   best combo ${this.maxCombo}`, 300, 215, 26, '#fff'); txt('pinch = play again', 300, 300, 22, YE); return;
+    }
+    for (const k in LX) arrow(LX[k], Y, k, 30, '#3a4558');
+    c.strokeStyle = '#2c3646'; c.lineWidth = 2; c.beginPath(); c.moveTo(60, Y + 44); c.lineTo(540, Y + 44); c.stroke();
+    for (const n of this.notes) {
+      const k = 1 - (n.t - this.t) / 1.5;
+      if (k < 0 || k > 1.25 || n.s === 1) continue;
+      c.globalAlpha = n.s === 2 ? 0.25 : 1; arrow(LX[n.d], lerp(-30, Y, k), n.d, 30, col[n.d], n.s === 2 ? null : col[n.d] + '55'); c.globalAlpha = 1;
+    }
+    if (this.t - this.wordAt < 0.45 && this.word) txt(this.word, 300, 215, 44, this.wordCol, 'center', 900);
+    if (this.combo > 2) txt(`${this.combo} combo`, 300, 262, 24, '#fff');
+    if (this.t < 2) txt('swipe each arrow when it reaches the line', 300, 150, 24, '#fff', 'center', 600);
+    c.fillStyle = '#2c3646'; c.fillRect(60, 452, 480, 6); c.fillStyle = PK; c.fillRect(60, 452, 480 * clamp(this.t / 37.5, 0, 1), 6);
+  } };
+
+// ---------------------------------------------------------------- GAME 3: BALANCE (tilt your head to keep the ball on the plate; the robot leans with you)
+S.balance = { live: true, title: 'BALANCE', hint: 'pinch = centre \u00B7 2 pinches = back',
+  enter() { startHead(); this.best = store.get('bal', 0); this.start(); },
+  start() { this.x = this.y = this.vx = this.vy = 0; this.t = -1.6; this.phase = 'play'; this.nudge = 1.5; O.zero = true; O.sim.p = O.sim.r = 0; },
+  dir(d) { if (!tilt().live) simTilt(d); },
+  pinch() { if (this.phase === 'over') this.start(); else { O.zero = true; O.sim.p = O.sim.r = 0; } },
+  radius() { return lerp(175, 95, clamp(this.t / 50, 0, 1)); },
+  tick(dt) {
+    if (this.phase !== 'play') return;
+    this.t += dt; const t = tilt();
+    lean(clamp(t.p, -30, 30), clamp(t.r, -30, 30));
+    if (this.t < 0) return;                    // 3, 2, 1...
+    this.vx += t.r * 26 * dt; this.vy -= t.p * 26 * dt;
+    this.nudge -= dt;
+    if (this.nudge < 0) { this.nudge = 1.1 + Math.random(); const a = Math.random() * TAU, f = 70 + this.t * 5; this.vx += Math.cos(a) * f; this.vy += Math.sin(a) * f; }
+    this.vx *= 1 - 0.7 * dt; this.vy *= 1 - 0.7 * dt; this.x += this.vx * dt; this.y += this.vy * dt;
+    if (Math.hypot(this.x, this.y) > this.radius()) {
+      this.phase = 'over'; this.score = Math.floor(this.t); beep(160, 0.4); bot('shrug');
+      if (this.score > this.best) { this.best = this.score; store.set('bal', this.best); }
+    }
+  },
+  draw() {
+    const t = tilt(), R = this.radius(), cx = 300, cy = 235;
+    txt(`${Math.max(0, Math.floor(this.t))} s`, 30, 26, 30, '#fff', 'left', 900); txt(`best ${this.best} s`, 570, 26, 20, DIM, 'right');
+    c.save(); c.translate(cx, cy); c.transform(1, 0, 0, 0.82, 0, 0);               // plate seen a little from above
+    ring(0, 0, R, this.phase === 'over' ? RD : PU, 5); ring(0, 0, R * 0.45, '#2c3646', 2);
+    const bx = this.x, by = this.y; disc(bx, by, 20, YE); ring(bx, by, 26, YE, 3);
+    c.restore();
+    if (this.t < 0) txt(String(Math.ceil(-this.t / 0.55)), 300, 235, 90, '#fff', 'center', 900);
+    if (this.phase === 'over') { txt(`${this.score} seconds`, 300, 210, 44, '#fff', 'center', 900); txt('pinch = try again', 300, 265, 22, YE); }
+    txt(t.live ? 'tilt your head to roll the ball back' : 'no head sensor here: swipes tilt instead', 300, 445, 20, t.live ? DIM : YE, 'center', 600);
+  } };
+
+// ---------------------------------------------------------------- GAME 4: PARTY WHEEL (spin a dare for the whole group)
+const DARES = [['EVERYBODY WAVE!', 'wave_left', CY], ['DANCE OFF!', 'dance', PK], ['BOW TO COCONUT', 'bow', YE], ['ROBOT PARTY!', 'party', GR],
+               ['BOXING MATCH!', 'boxing', RD], ['MOONWALK!', 'moonwalk', PU], ['WIGGLE TIME!', 'wiggle', CY], ['PLAY DEAD!', 'dead', YE]];
+S.wheel = { live: true, title: 'PARTY WHEEL', hint: 'pinch = spin \u00B7 2 pinches = back',
+  enter() { this.a = 0; this.v = 0; this.res = -1; this.resAt = 0; },
+  pinch() { if (this.v === 0) { this.v = 9 + Math.random() * 7; this.res = -1; beep(660, 0.08); } },
+  tick(dt) {
+    if (this.v === 0) return;
+    const before = Math.floor(this.a / (TAU / 8));
+    this.a += this.v * dt; this.v *= Math.exp(-0.85 * dt);
+    if (Math.floor(this.a / (TAU / 8)) !== before) beep(500, 0.02, 0.06);
+    if (this.v < 0.3) { this.v = 0; const k = ((-Math.PI / 2 - this.a) % TAU + TAU) % TAU; this.res = Math.floor(k / (TAU / 8)); this.resAt = Date.now(); beep(990, 0.25); bot(DARES[this.res][1]); }
+  },
+  draw() {
+    const cx = 300, cy = 215, R = 150;
+    for (let i = 0; i < 8; i++) {
+      const a0 = this.a + i * TAU / 8, col = DARES[i][2], on = this.res === i;
+      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a0 + TAU / 8); c.closePath(); c.fillStyle = on ? col + '66' : col + '1c'; c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke();
+    }
+    ring(cx, cy, R + 6, '#fff', 3); disc(cx, cy, 14, '#fff');
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx - 16, cy - R - 26); c.lineTo(cx + 16, cy - R - 26); c.lineTo(cx, cy - R + 4); c.closePath(); c.fill();
+    if (this.res >= 0) txt(DARES[this.res][0], 300, 420, 38, DARES[this.res][2], 'center', 900);
+    else txt(this.v ? '...' : 'pinch to spin', 300, 420, 28, this.v ? '#fff' : YE);
+  } };
+
+// ---------------------------------------------------------------- CROWD: friends vote on their phones
+S.crowd = { live: true, title: 'CROWD', hint: 'pinch = on / off \u00B7 2 pinches = back', poll: 0,
+  enter() { api('state'); },
+  pinch() { api('crowd', crowd.on ? 'off' : 'on'); beep(crowd.on ? 330 : 880, 0.1); },
+  tick(dt) { this.poll += dt; if (this.poll > 1) { this.poll = 0; api('state'); } },
+  draw() {
+    txt(crowd.on ? 'VOTING IS ON' : 'VOTING IS OFF', 300, 34, 34, crowd.on ? GR : DIM, 'center', 900);
+    txt(`${crowd.people} ${crowd.people === 1 ? 'phone' : 'phones'} joined`, 300, 76, 22, '#fff', 'center', 600);
+    if (!crowd.on) { txt('Friends scan the QR code', 300, 190, 26, '#fff'); txt('on the laptop screen,', 300, 226, 26, '#fff'); txt('then vote for Coconut’s next move.', 300, 262, 26, '#fff'); txt('pinch to start', 300, 350, 26, YE); return; }
+    const rows = Object.entries(crowd.votes).sort((a, b) => b[1] - a[1]).slice(0, 5), top = rows.length ? rows[0][1] : 1;
+    rows.forEach(([m, n], i) => { const y = 132 + i * 46; txt(labels[m] || m, 190, y, 24, '#fff', 'right'); c.fillStyle = i ? '#3a4558' : PK; c.beginPath(); c.roundRect(206, y - 14, 260 * n / top, 28, 10); c.fill(); txt(String(n), 216 + 260 * n / top, y, 22, '#fff', 'left'); });
+    if (!rows.length) txt('waiting for votes...', 300, 200, 26, DIM, 'center', 600);
+    c.fillStyle = '#2c3646'; c.fillRect(100, 384, 400, 8); c.fillStyle = PK; c.fillRect(100, 384, 400 * clamp(crowd.left / 7, 0, 1), 8);
+    if (crowd.last) txt(`last: ${crowd.last}`, 300, 430, 26, YE);
+  } };
+
+// ============================================================================
+// SCREEN SWITCHING + INPUT
+// ============================================================================
+let cur = null, curId = '', tiles = [], sel = 0, timer = null, lastPinch = 0, lastDir = '', lastDirAt = 0;
+const remember = {};                          // which tile was highlighted on each menu
+function show(id) {
+  if (cur && cur.exit) cur.exit();
+  if (cur && !cur.live) remember[curId] = sel;
+  cur = S[id]; curId = id; clearInterval(timer); timer = null; lastPinch = 0;
+  $('title').textContent = cur.title || 'COCONUT'; hint.textContent = cur.hint || '';
+  document.body.classList.toggle('live', !!cur.live);
+  if (cur.live) {
+    if (cur.enter) cur.enter();
+    let prev = performance.now();
+    const frame = () => { const now = performance.now(), dt = Math.min(0.1, (now - prev) / 1000); prev = now; if (cur.tick) cur.tick(dt); c.clearRect(0, 0, W, H); cur.draw(); };
+    frame(); timer = setInterval(frame, 33);
+    trap.children[2].focus();
+  } else {
+    menu.style.gridTemplateColumns = `repeat(${cur.cols}, 1fr)`;
+    menu.style.gridTemplateRows = `repeat(${Math.max(2, Math.ceil(cur.tiles.length / cur.cols))}, 1fr)`;
+    menu.innerHTML = '';
+    tiles = cur.tiles.map(([label, icon, col, act, small], i) => {
+      const b = document.createElement('button');
+      b.className = 'tile'; b.style.setProperty('--c', col);
+      b.innerHTML = svg(icon) + `<span>${label}</span>` + (small ? `<small>${small}</small>` : '');
+      b.onclick = () => choose(i); b.onfocus = () => { sel = i; };
+      menu.appendChild(b); return b;
+    });
+    focusTile(remember[id] || 0);
+  }
+}
+function focusTile(i) { sel = clamp(i, 0, tiles.length - 1); tiles[sel].focus(); }
+async function choose(i) {
+  const act = cur.tiles[i][3], b = tiles[i];
+  if (act[0] === '>') { beep(700, 0.04); return show(act.slice(1)); }
+  const j = await bot(act);
+  b.classList.add(j.ok ? 'sent' : 'fail'); hint.textContent = j.ok ? cur.tiles[i][0] + ' sent' : (j.why || 'not sent');
+  setTimeout(() => { b.classList.remove('sent', 'fail'); if (cur.hint && !cur.live) hint.textContent = cur.hint; }, 700);
+}
+function back() { beep(400, 0.05); show(curId === 'lean' || curId === 'steer' ? 'headmenu' : ['says', 'beat', 'balance', 'wheel'].includes(curId) ? 'games' : 'home'); }
+function onDir(d) {
+  const now = Date.now();
+  if (d === lastDir && now - lastDirAt < 70) return;        // the same swipe reported twice
+  lastDir = d; lastDirAt = now;
+  if (cur.live) { if (cur.dir) cur.dir(d); return; }
+  const n = tiles.length, cols = cur.cols, row = Math.floor(sel / cols), colN = sel % cols, rows = Math.ceil(n / cols);
+  let i = sel;
+  if (d === 'R') i = colN === cols - 1 || sel + 1 >= n ? row * cols : sel + 1;
+  else if (d === 'L') i = colN === 0 ? Math.min(n - 1, row * cols + cols - 1) : sel - 1;
+  else if (d === 'D') i = Math.min(n - 1, ((row + 1) % rows) * cols + colN);
+  else if (d === 'U') i = Math.min(n - 1, ((row - 1 + rows) % rows) * cols + colN);
+  focusTile(i);
+}
+function onPinch() {
+  if (!cur.live) return choose(sel);
+  const now = Date.now();
+  if (now - lastPinch < 550) return back();                  // two quick pinches = back
+  lastPinch = now;
+  if (cur.pinch) cur.pinch();
+}
+const KEYS = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' };
+addEventListener('keydown', e => {
+  if (KEYS[e.key]) { e.preventDefault(); onDir(KEYS[e.key]); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPinch(); }
+  else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.key === 'BrowserBack') { if (curId !== 'home') { e.preventDefault(); back(); } }
+  else if (e.key.length > 1 && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) hint.textContent = 'input: ' + e.key;   // an unknown gesture: show what it sends
+});
+for (const b of trap.children) {
+  b.addEventListener('focus', () => { if (b.dataset.d !== 'C' && cur && cur.live) { onDir(b.dataset.d); setTimeout(() => trap.children[2].focus(), 0); } });
+  b.addEventListener('click', () => { if (cur && cur.live) onPinch(); });
+}
+show(S[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
+</script>
+</body>
+</html>

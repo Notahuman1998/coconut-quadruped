@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coconut Quiz</title>
+<style>
+:root {
+  --bg: #f7f5f0; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #e3dfd6;
+  --accent: #7a4fd6; --accent-soft: #efe8fc; --good: #1f8a4c; --good-soft: #e3f4ea;
+  --bad: #c2412d; --bad-soft: #fbe7e3; --code: #f1eee7; --shadow: 0 1px 2px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171b; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b1; --line: #30343b;
+    --accent: #b195f5; --accent-soft: #2c2540; --good: #5fcf8e; --good-soft: #1b3326;
+    --bad: #f08a77; --bad-soft: #3a211d; --code: #272a30; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171b; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b1; --line: #30343b;
+  --accent: #b195f5; --accent-soft: #2c2540; --good: #5fcf8e; --good-soft: #1b3326;
+  --bad: #f08a77; --bad-soft: #3a211d; --code: #272a30; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 28px; margin: 8px 0 4px; }
+h2 { font-size: 21px; margin: 40px 0 10px; }
+h3 { font-size: 17px; margin: 18px 0 6px; }
+p { margin: 8px 0; }
+.sub { color: var(--muted); margin-top: 0; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font: 14px ui-monospace, Menlo, monospace; }
+pre { background: var(--code); padding: 12px; border-radius: 8px; overflow-x: auto; font: 13.5px/1.5 ui-monospace, Menlo, monospace; margin: 8px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; box-shadow: var(--shadow); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+nav.toc a { color: var(--accent); text-decoration: none; border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 8px 0; }
+.steps li { counter-increment: s; position: relative; padding: 8px 0 8px 42px; border-bottom: 1px dashed var(--line); }
+.steps li:last-child { border-bottom: 0; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+svg { max-width: 100%; height: auto; display: block; }
+svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+svg .muted { fill: var(--muted); font-size: 11.5px; }
+svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg .hl { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+svg .arrow { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah); }
+svg .ahead { fill: var(--accent); }
+
+/* bug knowledge base */
+.bug { border-left: 4px solid var(--accent); }
+.bug.open-bug { border-left-color: var(--bad); }
+.bug > summary { font-size: 16.5px; }
+.bugno { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent); color: #fff; margin-right: 8px; vertical-align: 2px; }
+.bugno.open { background: var(--bad); }
+.file { font: 12.5px ui-monospace, Menlo, monospace; color: var(--muted); margin: 14px 0 -4px; }
+pre.diff span { display: inline-block; min-width: 100%; }
+pre.diff span.add { background: var(--good-soft); color: var(--good); }
+pre.diff span.del { background: var(--bad-soft); color: var(--bad); text-decoration: line-through; text-decoration-thickness: 1px; }
+.lesson { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; }
+.chainrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pill { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 11px; font-size: 14px; }
+.pill.good { border-color: var(--good); color: var(--good); background: var(--good-soft); }
+.chev { color: var(--muted); }
+svg .lane { stroke: var(--line); stroke-width: 2; }
+svg .okbox { fill: var(--good-soft); stroke: var(--good); stroke-width: 1.5; }
+svg .badbox { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1.5; }
+svg .oktext { fill: var(--good); font-weight: 700; }
+svg .badtext { fill: var(--bad); font-weight: 700; }
+svg .badfill { fill: var(--bad); }
+svg .barbad { fill: var(--bad); }
+svg .barok { fill: var(--good); }
+svg .dotgrey { fill: var(--muted); }
+svg .dotacc { fill: var(--accent); }
+
+/* quiz */
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 11px; border-radius: 999px; font-size: 13.5px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.score { margin-left: auto; font-weight: 600; font-size: 14px; color: var(--muted); }
+.progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; width: 100%; }
+.progress > div { height: 100%; background: var(--good); width: 0; transition: width .2s; }
+.q { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.q .topic { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); font-weight: 700; }
+.q .text { font-weight: 600; margin: 4px 0 10px; }
+.opt { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { cursor: default; }
+.opt.right { background: var(--good-soft); border-color: var(--good); }
+.opt.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.explain { display: none; margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 15px; }
+.q.done .explain { display: block; }
+.verdict { font-weight: 700; }
+.verdict.ok { color: var(--good); } .verdict.no { color: var(--bad); }
+.btn { border: 1px solid var(--accent); color: var(--accent); background: transparent; padding: 7px 14px; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 12px 0; }
+details > summary { cursor: pointer; font-weight: 700; }
+details details { background: var(--bg); margin: 8px 0; padding: 8px 12px; }
+details details > summary { font-weight: 600; color: var(--accent); }
+.level { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; font-weight: 600; }
+.themebtn { float: right; }
+@media (max-width: 560px) { h1 { font-size: 23px; } .score { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="btn themebtn" id="themeBtn" type="button">🌓 Theme</button>
+  <h1>🥥 Coconut: Revise Everything</h1>
+  <p class="sub">Servos, power, sensors, Wi-Fi, Bluetooth, the code, and what comes next. Read the explainers and the bug knowledge base, take the quiz, then do the coding challenges yourself.</p>
+
+  <nav class="toc">
+    <a href="#big-picture">1. How it fits together</a>
+    <a href="#ble">2. How the robot pairs with the Stadia</a>
+    <a href="#bugs">3. Bug knowledge base</a>
+    <a href="#quiz">4. Quiz</a>
+    <a href="#challenges">5. Write it yourself</a>
+  </nav>
+
+  <!-- ============================================================ -->
+  <h2 id="big-picture">1. How it all fits together</h2>
+  <p>Every way of controlling Coconut ends in the same place: one text variable in the robot's code, <code>currentCommand</code>. Whatever is in it (<code>"stand"</code>, <code>"wave_left"</code>, <code>"cpg_trot"</code>…), the main loop runs that move. The controllers only differ in <b>how the message travels</b> to the robot.</p>
+
+  <div class="card">
+  <svg viewBox="0 0 800 330" role="img" aria-label="Three ways to control the robot, all ending in currentCommand">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <rect class="box" x="10" y="20" width="170" height="60" rx="10"/><text x="95" y="46" text-anchor="middle">📱 Web app button</text><text class="muted" x="95" y="65" text-anchor="middle">phone / laptop browser</text>
+    <rect class="box" x="10" y="135" width="170" height="60" rx="10"/><text x="95" y="161" text-anchor="middle">🎛️ Atech controller</text><text class="muted" x="95" y="180" text-anchor="middle">its own ESP32-S3</text>
+    <rect class="box" x="10" y="250" width="170" height="60" rx="10"/><text x="95" y="276" text-anchor="middle">🎮 Stadia controller</text><text class="muted" x="95" y="295" text-anchor="middle">Bluetooth mode</text>
+
+    <path class="arrow" d="M182,50 L465,142"/><text class="muted" x="196" y="32">Wi-Fi · HTTP  /cmd?pose=stand</text>
+    <path class="arrow" d="M182,165 L465,165"/><text class="muted" x="196" y="155">Wi-Fi · UDP :4210 "DRIVE cpg_trot 120"</text>
+    <path class="arrow" d="M182,280 L465,188"/><text class="muted" x="196" y="318">Bluetooth LE · 9-byte reports</text>
+
+    <rect class="hl" x="470" y="120" width="160" height="90" rx="12"/><text x="550" y="150" text-anchor="middle">Robot XIAO ESP32-S3</text><text x="550" y="172" text-anchor="middle" style="font-weight:700">currentCommand</text><text class="muted" x="550" y="192" text-anchor="middle">= "stand"</text>
+    <path class="arrow" d="M630,165 L660,165"/>
+    <rect class="box" x="662" y="120" width="132" height="90" rx="12"/><text x="728" y="150" text-anchor="middle">loop() runs it</text><text class="muted" x="728" y="170" text-anchor="middle">PCA9685 → 8 servos</text><text class="muted" x="728" y="188" text-anchor="middle">OLED face</text>
+  </svg>
+  </div>
+
+  <div class="tablewrap card">
+  <table>
+    <tr><th>Controller</th><th>Who is connected to whom</th><th>Message</th><th>Where the robot reads it</th></tr>
+    <tr><td>Web app</td><td>Phone joins the robot's Wi-Fi <code>Coconut_Controller</code></td><td>HTTP request <code>/cmd?pose=wave_left</code></td><td><code>network-manager.h</code> (web server)</td></tr>
+    <tr><td>Web app + gamepad (Way 1)</td><td>Gamepad → laptop (Bluetooth). Laptop → robot (Wi-Fi)</td><td>Same HTTP request. The <i>page</i> turns button presses into requests</td><td>Same. The robot never knows a gamepad exists</td></tr>
+    <tr><td>Atech controller</td><td>Controller joins the robot's Wi-Fi</td><td>UDP text: <code>CTRL 17 wave_left</code>, <code>DRIVE cpg_trot 120</code>, <code>LEAN 10 -5</code></td><td><code>homing.h</code> → <code>updateHoming()</code></td></tr>
+    <tr><td>Stadia (Way 2)</td><td>Controller ↔ robot directly (Bluetooth LE)</td><td>Binary report: 9 bytes of buttons and sticks</td><td><code>gamepad/stadia-ble.h</code> → <code>updateStadiaPad()</code></td></tr>
+  </table>
+  </div>
+
+  <h3>Why a move can be stopped halfway</h3>
+  <p>A walk is a long loop. Inside it, the code keeps calling <code>pressingCheck()</code> / <code>delayWithFace()</code>. Those little waits also <b>check the network, the Atech controller and the Stadia</b>. If something changes <code>currentCommand</code> (you let go of the stick), the walk sees it on its next check, stands up and returns.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="ble">2. How the robot becomes "the computer" for the Stadia</h2>
+  <p>In Bluetooth Low Energy there are two roles. The <b>peripheral</b> is the small device that has data (the controller, a heart-rate band, a mouse). The <b>central</b> is the one that looks for devices and connects to them (normally your phone or laptop). In Way 2 the robot simply plays the central's part, the job a laptop normally does.</p>
+
+  <div class="card">
+  <svg viewBox="0 0 760 250" role="img" aria-label="BLE steps between the Stadia controller and the robot">
+    <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <rect class="box" x="10" y="10" width="200" height="230" rx="12"/><text x="110" y="36" text-anchor="middle" style="font-weight:700">🎮 Stadia</text><text class="muted" x="110" y="54" text-anchor="middle">peripheral (has the data)</text>
+    <rect class="hl" x="550" y="10" width="200" height="230" rx="12"/><text x="650" y="36" text-anchor="middle" style="font-weight:700">🥥 Robot</text><text class="muted" x="650" y="54" text-anchor="middle">central (looks + connects)</text>
+    <g>
+      <path d="M210,80 L548,80" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah2)"/><text x="380" y="74" text-anchor="middle">① "I'm Stadia…" (advertising)</text>
+      <path d="M550,112 L212,112" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah2)"/><text x="380" y="106" text-anchor="middle">② connect + pair (save keys)</text>
+      <path d="M550,144 L212,144" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah2)"/><text x="380" y="138" text-anchor="middle">③ "what services do you have?"</text>
+      <path d="M550,176 L212,176" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah2)"/><text x="380" y="170" text-anchor="middle">④ "notify me when buttons change"</text>
+      <path d="M210,214 L548,214" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah2)"/><text x="380" y="208" text-anchor="middle">⑤ 08 00 40 80 80 80 80 00 00  (A pressed)</text>
+    </g>
+  </svg>
+  </div>
+
+  <ol class="steps">
+    <li><b>Advertising.</b> Holding <i>Stadia + Y</i> puts the controller in pairing mode: it shouts a tiny radio packet many times per second, "I am <code>Stadia…</code>, I am a gamepad". Anyone can hear it.</li>
+    <li><b>Scanning.</b> A background task on the robot (<code>stadiaTask</code>) listens for those packets. It listens 25% of the time so the robot's Wi-Fi still has time on the shared radio. When a name starts with "Stadia", it remembers the address.</li>
+    <li><b>Connecting.</b> The robot asks that address to connect. Now only these two talk to each other. This takes a few seconds, which is why it happens in its own task: the robot keeps moving and serving the web page meanwhile.</li>
+    <li><b>Pairing and bonding.</b> They agree on a secret key and both <b>save</b> it (bonding). Next time, the controller only needs the Stadia button: it finds the robot it remembers. That is also why your laptop has to "forget" it: the controller goes back to whoever it bonded with.</li>
+    <li><b>Discovering services (GATT).</b> A BLE device is organised like folders and files. A <b>service</b> is a folder, a <b>characteristic</b> is a file inside it, each with a number. Every gamepad, keyboard and mouse uses the same standard folder: the <b>HID service <code>0x1812</code></b>. Inside it, the <b>Report characteristic <code>0x2A4D</code></b> holds the button data.</li>
+    <li><b>Subscribing.</b> Instead of asking "anything new?" all the time, the robot says "notify me". From then on the <b>controller sends a report by itself whenever something changes</b>.</li>
+    <li><b>Reading the report.</b> Each report is 9 bytes. Byte 0 = D-pad, bytes 1–2 = buttons (1 bit each), bytes 3–6 = sticks (128 = centre), bytes 7–8 = triggers. The Bluetooth task only copies the bytes into a buffer (it must be quick); the main loop does the rest.</li>
+    <li><b>Turning bits into commands.</b> <code>updateStadiaPad()</code> compares the new report with the previous one. A bit that just went from 0 to 1 = a new press: run its command once. The stick is checked every 50 ms, because a stick held still sends no new reports but the walk must keep going.</li>
+  </ol>
+
+  <div class="card">
+    <h3>Reading bits: the one skill you need for any controller</h3>
+    <p>Byte 2 holds 7 buttons in its 8 bits. A = <code>0x40</code> (binary <code>0100 0000</code>), B = <code>0x20</code> (<code>0010 0000</code>). If you press A and B together, byte 2 is <code>0x60</code> (<code>0110 0000</code>). To test one button, AND it with its mask:</p>
+<pre>bool aPressed = r[2] &amp; 0x40;   // 0x60 &amp; 0x40 = 0x40 -> true
+bool yPressed = r[2] &amp; 0x08;   // 0x60 &amp; 0x08 = 0x00 -> false</pre>
+    <p>A "press" (not "held") is <code>now &amp;&amp; !before</code>. Without that, holding A would send "stand" 50 times a second.</p>
+  </div>
+
+  <!-- ============================================================ -->
+    <!-- ============================================================ -->
+  <h2 id="bugs">3. Bug knowledge base</h2>
+  <p>Every bug we fixed recently, in the same format: <b>what you saw</b>, <b>what was really happening</b>, <b>the fix</b>, and <b>exactly what changed in the code</b> (file and line). Red lines were removed, green lines were added. Read one bug at a time.</p>
+
+  <div class="card chain">
+    <h3 style="margin-top:0">The Stadia bugs came as a chain</h3>
+    <p>Each fix let the robot get one step further, and that showed the next bug hiding behind it. This is normal: a bug can hide other bugs that only run after it.</p>
+    <div class="chainrow">
+      <span class="pill">① Robot ignores the "it's me again" packet</span><span class="chev">→</span>
+      <span class="pill">② Pairing step freezes forever</span><span class="chev">→</span>
+      <span class="pill">③ Scanner stops listening to the controller</span><span class="chev">→</span>
+      <span class="pill good">✓ Reconnects by itself</span>
+    </div>
+  </div>
+
+  <!-- ---------- Bug 1 ---------- -->
+  <details class="bug" open>
+    <summary><span class="bugno">Bug 1</span> The controller would not reconnect after being switched off and on</summary>
+
+    <h3>What you saw</h3>
+    <p>First pairing (Stadia + Y) worked. After switching the controller off and on, nothing happened. Only <code>pad forget</code> + pairing again helped.</p>
+
+    <h3>What was really happening</h3>
+    <p>A controller sends two <b>different kinds of advertising packets</b>. The robot's filter only knew the first kind.</p>
+    <div class="card"><svg viewBox="0 0 760 250" role="img" aria-label="Two advertising packets: pairing mode with a name, reconnect without a name">
+      <rect class="box" x="10" y="10" width="360" height="230" rx="12"/>
+      <text x="190" y="36" text-anchor="middle" style="font-weight:700">Pairing mode (Stadia + Y)</text>
+      <text class="muted" x="190" y="54" text-anchor="middle">"normal" advertising, to anyone</text>
+      <text x="30" y="88">Name:</text><text x="130" y="88" style="font-weight:700">Stadia9A2B-1c3d</text>
+      <text x="30" y="112">Service:</text><text x="130" y="112">HID 0x1812 (gamepad)</text>
+      <text x="30" y="136">Sent to:</text><text x="130" y="136">everyone</text>
+      <rect class="okbox" x="30" y="160" width="320" height="60" rx="8"/>
+      <text x="190" y="186" text-anchor="middle">Filter: name starts with "Stadia"?</text>
+      <text x="190" y="206" text-anchor="middle" class="oktext">✓ yes → connect</text>
+
+      <rect class="box" x="390" y="10" width="360" height="230" rx="12"/>
+      <text x="570" y="36" text-anchor="middle" style="font-weight:700">Switched on again (already paired)</text>
+      <text class="muted" x="570" y="54" text-anchor="middle">"directed" advertising, a short "robot, it's me"</text>
+      <text x="410" y="88">Name:</text><text x="510" y="88" class="muted">(none)</text>
+      <text x="410" y="112">Service:</text><text x="510" y="112" class="muted">(none)</text>
+      <text x="410" y="136">Sent to:</text><text x="510" y="136" style="font-weight:700">the robot's address only</text>
+      <rect class="badbox" x="410" y="160" width="320" height="60" rx="8"/>
+      <text x="570" y="186" text-anchor="middle">Before: name starts with "Stadia"?</text>
+      <text x="570" y="206" text-anchor="middle" class="badtext">✗ no name → thrown away, every time</text>
+    </svg></div>
+
+    <h3>The fix</h3>
+    <p>Recognise the controller in three ways, not one: by name (pairing mode), <b>by a directed packet aimed at us</b>, or <b>by an address we have a saved pairing with</b>. Plus a <b>Plan B</b>: every 4 s the robot calls the saved controller by its address.</p>
+
+    <h3>What changed in the code</h3>
+    <div class="file">include/gamepad/stadia-ble.h · inside <code>StadiaScanCb::onResult()</code> · lines 94–108</div>
+<pre class="diff"><span>    bool isStadia = name.rfind("Stadia", 0) == 0;</span>
+<span>    bool isGamepad = ... 0x1812 ... getAppearance() == 0x03C4;</span>
+<span class="add">+   bool directed = type == ..._DIRECT_IND_HD || type == ..._DIRECT_IND_LD;  // aimed at us?</span>
+<span class="add">+   bool bonded   = NimBLEDevice::isBonded(d-&gt;getAddress());             // do we know it?</span>
+<span class="add">+   if (directed &amp;&amp; NimBLEDevice::getNumBonds() == 0) directed = false;</span>
+<span class="del">-   if (!isStadia &amp;&amp; !isGamepad) return;</span>
+<span class="add">+   if (!isStadia &amp;&amp; !isGamepad &amp;&amp; !directed &amp;&amp; !bonded) return;</span></pre>
+    <div class="file">include/gamepad/stadia-ble.h · new function <code>stadiaCallBonded()</code> (line 175), used in <code>stadiaTask()</code> (line 212)</div>
+<pre class="diff"><span class="add">+   // Every 4 s, if we know a controller (bonded), stop scanning and call it directly (2 s max)</span>
+<span class="add">+   if (NimBLEDevice::getNumBonds() &gt; 0 &amp;&amp; millis() - lastCallMs &gt; 4000) {</span>
+<span class="add">+     lastCallMs = millis();</span>
+<span class="add">+     if (scan-&gt;isScanning()) scan-&gt;stop();</span>
+<span class="add">+     if (stadiaCallBonded()) { stadiaFound = true; continue; }</span>
+<span class="add">+   }</span></pre>
+    <p class="lesson"><b>Lesson:</b> a filter that works in one situation can silently reject the same device in another. When something "is never found", print <i>everything</i> the code throws away. That is what <code>pad debug</code> does.</p>
+  </details>
+
+  <!-- ---------- Bug 2 ---------- -->
+  <details class="bug">
+    <summary><span class="bugno">Bug 2</span> "connecting..." and then nothing, ever (the frozen task)</summary>
+
+    <h3>What you saw</h3>
+<pre>[Stadia] Found "(bonded)" (e0:81:49:9c:88:9c), connecting...
+            ← nothing after this. pad forget + Stadia + Y also did nothing.</pre>
+
+    <h3>What was really happening</h3>
+    <p>Before buttons flow, the link gets <b>encrypted</b>. Our code called the library function <code>secureConnection()</code>, which starts the encryption and then <b>waits for the result with no time limit</b>. But gamepads usually start encryption <b>themselves</b>, the instant they connect. The result could arrive <b>before</b> our code started waiting. Nobody was listening, so the "done" message was lost, and our code waited forever. Two things racing to happen first is called a <b>race condition</b>.</p>
+    <div class="card"><svg viewBox="0 0 760 330" role="img" aria-label="Race: the encryption result arrives before the code starts waiting">
+      <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahead" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="badfill" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text x="110" y="24" text-anchor="middle" style="font-weight:700">🎮 Stadia</text>
+      <text x="380" y="24" text-anchor="middle" style="font-weight:700">Bluetooth library (NimBLE)</text>
+      <text x="650" y="24" text-anchor="middle" style="font-weight:700">Our Stadia task</text>
+      <line class="lane" x1="110" y1="36" x2="110" y2="320"/><line class="lane" x1="380" y1="36" x2="380" y2="320"/><line class="lane" x1="650" y1="36" x2="650" y2="320"/>
+      <text class="muted" x="20" y="62">time ↓</text>
+      <path d="M648,70 L112,70" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah3)"/><text x="380" y="64" text-anchor="middle">① connect ✓</text>
+      <path d="M112,105 L378,105" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah3)"/><text x="245" y="99" text-anchor="middle">② "let's encrypt" (Stadia starts it)</text>
+      <rect class="badbox" x="290" y="125" width="180" height="46" rx="8"/><text x="380" y="144" text-anchor="middle">③ encrypted ✓ "done!"</text><text x="380" y="162" text-anchor="middle" class="badtext">nobody waiting → lost</text>
+      <path d="M648,205 L382,205" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah3)"/><text x="515" y="199" text-anchor="middle">④ secureConnection(): "tell me when done"</text>
+      <line x1="650" y1="215" x2="650" y2="310" stroke="var(--bad)" stroke-width="4" stroke-dasharray="6 5"/>
+      <text x="665" y="262" class="badtext">⑤ waits</text><text x="665" y="280" class="badtext">forever ∞</text>
+      <text class="muted" x="380" y="245" text-anchor="middle">"done" already happened in ③,</text><text class="muted" x="380" y="262" text-anchor="middle">so it never comes again</text>
+    </svg></div>
+    <p>Inside the library you can see the wait with no limit (<code>.pio/libdeps/esp32dev/NimBLE-Arduino/src/NimBLEClient.cpp</code>, line 359):</p>
+<pre>ulTaskNotifyTake(pdTRUE, portMAX_DELAY);   // portMAX_DELAY = wait with no time limit</pre>
+    <p>The whole Stadia task was stuck on this one line. That is why nothing else worked, not even pairing again.</p>
+
+    <h3>The fix</h3>
+    <p>Do not wait for a <i>message</i> that might be missed. Instead <b>look at the state</b> every 50 ms ("is the link encrypted yet?"), <b>with a time limit</b>. If it is already encrypted, we see it immediately, no matter when it happened.</p>
+
+    <h3>What changed in the code</h3>
+    <div class="file">include/gamepad/stadia-ble.h · new function <code>stadiaWaitEncrypted()</code> · line 124</div>
+<pre class="diff"><span class="add">+ static bool stadiaWaitEncrypted(uint32_t ms) {</span>
+<span class="add">+   unsigned long t0 = millis();</span>
+<span class="add">+   while (millis() - t0 &lt; ms) {                                   // time limit</span>
+<span class="add">+     if (!stadiaClient-&gt;isConnected()) return false;              // link dropped</span>
+<span class="add">+     if (stadiaClient-&gt;getConnInfo().isEncrypted()) return true;   // look at the STATE</span>
+<span class="add">+     vTaskDelay(pdMS_TO_TICKS(50));                               // check again in 50 ms</span>
+<span class="add">+   }</span>
+<span class="add">+   return false;</span>
+<span class="add">+ }</span></pre>
+    <div class="file">include/gamepad/stadia-ble.h · inside <code>stadiaConnect()</code> · line 149</div>
+<pre class="diff"><span class="del">-   if (!stadiaClient-&gt;secureConnection()) Serial.println("Pairing failed (will still try).");</span>
+<span class="add">+   if (!stadiaWaitEncrypted(1500)) {                       // 1.5 s: the controller usually does it itself</span>
+<span class="add">+     if (stadiaClient-&gt;isConnected()) NimBLEDevice::startSecurity(stadiaClient-&gt;getConnId());  // nudge once</span>
+<span class="add">+     if (!stadiaWaitEncrypted(6000)) {                     // 6 s more, then give up cleanly</span>
+<span class="add">+       Serial.println("[Stadia] Pairing failed. ... hold Stadia + Y ...");</span>
+<span class="add">+       if (stadiaClient-&gt;isConnected()) stadiaClient-&gt;disconnect();</span>
+<span class="add">+       return false;                                       // back to scanning, never stuck</span>
+<span class="add">+     }</span>
+<span class="add">+   }</span>
+<span class="add">+   Serial.println("[Stadia] Link encrypted (paired).");</span></pre>
+    <p class="lesson"><b>Lesson:</b> "wait forever for an event" is dangerous when the event can happen before you start waiting. Prefer <b>checking the state with a time limit</b>. And when a log just <i>stops</i> with no error, suspect something waiting forever.</p>
+  </details>
+
+  <!-- ---------- Bug 3 ---------- -->
+  <details class="bug">
+    <summary><span class="bugno">Bug 3</span> After <code>pad forget</code>, Stadia + Y was never noticed</summary>
+
+    <h3>What you saw</h3>
+<pre>pad
+[Stadia] not connected (scanning) | device "" | saved pairings 0 | ...   ← forever</pre>
+
+    <h3>What was really happening</h3>
+    <p>The scanner was set to <b>"report each device only once"</b> (to save work), and it was set to <b>scan forever without restarting</b>. Put together:</p>
+    <div class="card"><svg viewBox="0 0 760 270" role="img" aria-label="Timeline: the controller is reported once, then filtered forever">
+      <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text x="10" y="22" style="font-weight:700">Before: one scan that never ends</text>
+      <rect class="box" x="10" y="32" width="740" height="26" rx="6"/><text class="muted" x="380" y="50" text-anchor="middle">scan started at boot ………………………………………………… never restarted</text>
+      <line class="lane" x1="10" y1="100" x2="750" y2="100"/>
+      <circle cx="90" cy="100" r="9" class="dotgrey"/><text x="90" y="128" text-anchor="middle" class="muted">"it's me" (no name)</text>
+      <text x="90" y="146" text-anchor="middle">reported → ignored</text><text x="90" y="164" text-anchor="middle" class="badtext">marked "seen"</text>
+      <circle cx="330" cy="100" r="9" class="dotacc"/><circle cx="430" cy="100" r="9" class="dotacc"/><circle cx="530" cy="100" r="9" class="dotacc"/><circle cx="630" cy="100" r="9" class="dotacc"/>
+      <text x="480" y="80" text-anchor="middle">Stadia + Y: "I'm Stadia!" "I'm Stadia!" …</text>
+      <text x="480" y="128" text-anchor="middle" class="badtext">✗ already seen → never reported to our code</text>
+
+      <text x="10" y="200" style="font-weight:700">After: report every packet, fresh 10 s rounds</text>
+      <rect class="okbox" x="10" y="210" width="240" height="26" rx="6"/><text x="130" y="228" text-anchor="middle">round 1 (10 s)</text>
+      <rect class="okbox" x="260" y="210" width="240" height="26" rx="6"/><text x="380" y="228" text-anchor="middle">round 2 · results cleared</text>
+      <rect class="okbox" x="510" y="210" width="240" height="26" rx="6"/><text x="630" y="228" text-anchor="middle">round 3 · results cleared</text>
+      <text x="380" y="258" text-anchor="middle" class="oktext">"I'm Stadia!" reaches our code at once → connect ✓</text>
+    </svg></div>
+    <p>Proof inside the library (<code>NimBLEScan.cpp</code>, around line 137): if duplicate filtering is on and this device was already reported, stop.</p>
+<pre>if (pScan-&gt;m_scan_params.filter_duplicates &amp;&amp; advertisedDevice-&gt;m_callbackSent) {
+    return 0;     // already reported once → skip
+}</pre>
+
+    <h3>What changed in the code</h3>
+    <div class="file">include/gamepad/stadia-ble.h · inside <code>stadiaTask()</code> · lines 198 and 217–219</div>
+<pre class="diff"><span class="del">-   scan-&gt;setAdvertisedDeviceCallbacks(new StadiaScanCb(), false);  // false = each device ONCE</span>
+<span class="add">+   scan-&gt;setAdvertisedDeviceCallbacks(new StadiaScanCb(), true);   // true = EVERY advertisement</span>
+    ...
+<span class="del">-   if (!scan-&gt;isScanning()) scan-&gt;start(0, nullptr, false);        // 0 = scan forever</span>
+<span class="add">+   if (!scan-&gt;isScanning()) {</span>
+<span class="add">+     scan-&gt;clearResults();                                         // forget old results</span>
+<span class="add">+     scan-&gt;start(10, nullptr, false);                              // 10 s rounds</span>
+<span class="add">+   }</span></pre>
+    <p class="lesson"><b>Lesson:</b> one innocent setting ("skip duplicates") plus another ("never restart") made a trap neither has alone. When something works on the first try but never on the second, look for anything that <b>remembers</b> the first try.</p>
+  </details>
+
+  <!-- ---------- Bug 4 ---------- -->
+  <details class="bug">
+    <summary><span class="bugno">Bug 4</span> After the servos relaxed, the robot could reset and lose the controller</summary>
+
+    <h3>What you saw</h3>
+    <p>After about 30 s of doing nothing (<code>[Power] Servos relaxed</code>), the robot seemed to stop responding and the controller connection dropped.</p>
+
+    <h3>What was really happening</h3>
+    <p>Relaxing switches all 8 servos off, and the body sinks a little. The next move switched <b>all 8 back on in the same instant</b>. Each one is now away from its target, so all 8 motors start at full power together. That makes a big current spike. If the voltage dips too far, the ESP32 resets (a <b>brownout</b>), and a reset drops Bluetooth and Wi-Fi.</p>
+    <div class="card"><svg viewBox="0 0 760 250" role="img" aria-label="Current spike before vs staggered wake-up after">
+      <text x="185" y="22" text-anchor="middle" style="font-weight:700">Before: all 8 at once</text>
+      <text x="570" y="22" text-anchor="middle" style="font-weight:700">After: one by one, 60 ms apart</text>
+      <line class="lane" x1="30" y1="210" x2="350" y2="210"/><line class="lane" x1="30" y1="40" x2="30" y2="210"/>
+      <line class="lane" x1="410" y1="210" x2="740" y2="210"/><line class="lane" x1="410" y1="40" x2="410" y2="210"/>
+      <text class="muted" x="20" y="36">current</text><text class="muted" x="300" y="228">time →</text>
+      <line x1="30" y1="120" x2="350" y2="120" stroke="var(--bad)" stroke-dasharray="5 5"/><text x="145" y="112" class="badtext">too much: the voltage dips</text><text x="145" y="140" class="badtext">→ the brain resets</text>
+      <rect x="90" y="50" width="40" height="160" class="barbad"/><text x="110" y="44" text-anchor="middle" class="badtext">≈ 8 × 0.7 A</text>
+      <line x1="410" y1="120" x2="740" y2="120" stroke="var(--bad)" stroke-dasharray="5 5"/>
+      <rect x="440" y="185" width="22" height="25" class="barok"/><rect x="476" y="185" width="22" height="25" class="barok"/><rect x="512" y="185" width="22" height="25" class="barok"/><rect x="548" y="185" width="22" height="25" class="barok"/>
+      <rect x="584" y="185" width="22" height="25" class="barok"/><rect x="620" y="185" width="22" height="25" class="barok"/><rect x="656" y="185" width="22" height="25" class="barok"/><rect x="692" y="185" width="22" height="25" class="barok"/>
+      <text x="575" y="175" text-anchor="middle" class="oktext">≈ 0.7 A each, never together</text>
+      <text class="muted" x="451" y="228" text-anchor="middle">R4</text><text class="muted" x="487" y="228" text-anchor="middle">R3</text><text class="muted" x="523" y="228" text-anchor="middle">L3</text><text class="muted" x="559" y="228" text-anchor="middle">L4</text>
+      <text class="muted" x="595" y="228" text-anchor="middle">R1</text><text class="muted" x="631" y="228" text-anchor="middle">R2</text><text class="muted" x="667" y="228" text-anchor="middle">L1</text><text class="muted" x="703" y="228" text-anchor="middle">L2</text>
+    </svg></div>
+
+    <h3>What changed in the code</h3>
+    <div class="file">include/servo-controller.h · new function <code>wakeServosGently()</code> · line 65; used in <code>setServoAngle()</code> (line 80) and <code>setServoAngleSync()</code> (line 93)</div>
+<pre class="diff"><span class="add">+ inline void wakeServosGently() {</span>
+<span class="add">+   servosRelaxed = false;                    // first, so nothing below wakes them twice</span>
+<span class="add">+   pca9685.wakeup();</span>
+<span class="add">+   static const uint8_t order[8] = {4, 5, 6, 7, 0, 1, 2, 3};   // feet first (they carry the weight)</span>
+<span class="add">+   for (uint8_t k = 0; k &lt; 8; k++) {</span>
+<span class="add">+     ... write servo order[k] at its last angle ...</span>
+<span class="add">+     delay(60);                              // one at a time</span>
+<span class="add">+   }</span>
+<span class="add">+ }</span>
+
+  void setServoAngle(uint8_t channel, int angle) {
+<span class="del">-   if (servosRelaxed) {</span>
+<span class="del">-     pca9685.wakeup();</span>
+<span class="del">-     servosRelaxed = false;</span>
+<span class="del">-   }</span>
+<span class="add">+   if (servosRelaxed) wakeServosGently();</span></pre>
+    <div class="file">src/main.cpp · inside <code>setup()</code> · line 88: the robot now tells you why it (re)started</div>
+<pre class="diff"><span class="add">+ Serial.printf("[Boot] Why did I (re)start? %s\n", stressResetReason.c_str());</span></pre>
+    <div class="file">include/gamepad/stadia-ble.h · inside <code>updateStadiaPad()</code> · line 269: using the controller counts as activity</div>
+<pre class="diff"><span class="add">+   lastActivityMs = millis();     // a new report = someone is playing: don't relax / sleep</span></pre>
+    <p class="lesson"><b>Lesson:</b> many motors starting at the same moment is a classic cause of mysterious resets. Spread the load over time. And make the device <b>tell you why it restarted</b>: one log line turns a guess into a fact.</p>
+  </details>
+
+  <!-- ---------- Bug 5 ---------- -->
+  <details class="bug">
+    <summary><span class="bugno">Bug 5</span> Typing in the serial monitor did nothing</summary>
+    <h3>What was really happening</h3>
+    <p>Your keys <i>were</i> sent to the robot, but the monitor did not show them ("echo" off). The robot only runs a command after Enter, so it looked dead.</p>
+    <div class="file">platformio.ini · lines 25–26</div>
+<pre class="diff"><span class="add">+ monitor_echo = yes   ; show what you type</span>
+<span class="add">+ monitor_eol = LF     ; Enter sends a newline, which ends a command</span></pre>
+    <p class="lesson"><b>Lesson:</b> "nothing happens" and "nothing is shown" are different problems. Check which one you have first.</p>
+  </details>
+
+  <!-- ---------- Open ---------- -->
+  <details class="bug open-bug">
+    <summary><span class="bugno open">Still open · your part</span> The robot falls into deep sleep while a controller or phone is connected</summary>
+    <p>After 15 minutes without "activity", <code>checkPowerSavingAndDeepSleep()</code> in <code>src/main.cpp</code> (Stage 2, line 33) puts the robot into deep sleep, and only the reset button wakes it. It should not do that while someone is connected. This is your piece to write: see <a href="#challenge8">Challenge 8</a>.</p>
+  </details>
+
+  <!-- ============================================================ -->
+  <h2 id="quiz">4. Quiz</h2>
+  <p class="sub">Pick an answer to see why. Your answers are remembered in this browser.</p>
+  <div class="bar">
+    <div id="chips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <span class="score" id="score"></span>
+    <div class="progress"><div id="prog"></div></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+    <button class="btn" id="onlyWrong" type="button" aria-pressed="false">Show only my mistakes</button>
+    <button class="btn" id="resetBtn" type="button">Reset answers</button>
+  </div>
+  <div id="quizList"></div>
+
+  <!-- ============================================================ -->
+  <h2 id="challenges">5. Write it yourself</h2>
+  <p>Do these on your own. Open the files, type the code yourself (do not copy-paste), build, upload, test. Use the hints only when stuck, and the solution only to check. Each one builds on things from the quiz.</p>
+
+  <details>
+    <summary>Challenge 1: Change what a Stadia button does <span class="level">easy</span></summary>
+    <p><b>Goal:</b> make <b>B</b> do <code>wave_right</code> instead of <code>rest</code>.</p>
+    <p><b>Where:</b> <code>include/gamepad/stadia-ble.h</code>, the table near the top.</p>
+    <details><summary>Hint</summary><p>Each row is <code>{byte, mask, name, command}</code>. Find the row whose name is "B".</p></details>
+    <details><summary>Solution</summary><pre>{2, 0x20, "B",         "wave_right"},</pre><p>Check: upload, press B, the serial monitor prints <code>[Stadia] B -&gt; wave_right</code>.</p></details>
+  </details>
+
+  <details>
+    <summary>Challenge 2: Your own serial command <span class="level">easy</span></summary>
+    <p><b>Goal:</b> typing <code>hello</code> in the serial monitor makes the face happy and prints <code>Hi! I am Coconut</code>.</p>
+    <p><b>Where:</b> <code>include/command-processor.h</code>, function <code>handleSerialCli()</code>. Look at how <code>mic</code> or <code>pad</code> are handled.</p>
+    <details><summary>Hint</summary><p>Add one more <code>else if (strcmp(command_buffer, "hello") == 0) { ... }</code>. The face function is <code>setFaceWithMode(name, FACE_ANIM_ONCE)</code>.</p></details>
+    <details><summary>Solution</summary><pre>else if (strcmp(command_buffer, "hello") == 0) {
+  setFaceWithMode("happy", FACE_ANIM_ONCE);
+  Serial.println("Hi! I am Coconut");
+}</pre></details>
+  </details>
+
+  <details>
+    <summary>Challenge 3: Print the tilt <span class="level">easy</span></summary>
+    <p><b>Goal:</b> a serial command <code>tilt</code> that prints pitch and roll. Then tip the robot forward with your hand: is pitch + or −?</p>
+    <p><b>Where:</b> same place as challenge 2. The IMU variables are <code>imuPitch</code> and <code>imuRoll</code>; <code>readImuCalibrated()</code> reads a fresh value.</p>
+    <details><summary>Solution</summary><pre>else if (strcmp(command_buffer, "tilt") == 0) {
+  readImuCalibrated();
+  Serial.printf("pitch %.1f  roll %.1f\n", imuPitch, imuRoll);
+}</pre><p>Write down the sign you measured: it is exactly the kind of fact that decides whether a balance correction pushes the right way or the wrong way.</p></details>
+  </details>
+
+  <details>
+    <summary>Challenge 4: A brand-new pose that glides <span class="level">medium</span></summary>
+    <p><b>Goal:</b> a pose <code>stretch</code> (a "play bow": front low, back high). It must glide in, hold 1.5 s, and go back to stand. Trigger it from the web app address bar: <code>http://192.168.4.1/cmd?pose=stretch</code>.</p>
+    <p><b>You need 3 edits:</b> the function in <code>include/movements/static-poses.h</code>, its prototype in <code>movement-common.h</code>, and one line in <code>executeActiveCommand()</code> in <code>command-processor.h</code>.</p>
+    <details><summary>Hint 1: the angles</summary><p>Order is R1 R2 L1 L2 R4 R3 L3 L4. Stand is <code>{135, 45, 45, 135, 0, 180, 0, 180}</code>. To lower the front, fold the front feet a bit: R3 from 180 toward 130, L3 from 0 toward 50. Stay inside the clamps in <code>config.h</code>.</p></details>
+    <details><summary>Hint 2: the gliding</summary><p>Use <code>smoothMoveServosTo(targets, ms)</code>. Remember from the quiz: a glide shorter than the servo's own top speed is still a slam.</p></details>
+    <details><summary>Solution</summary><pre>// static-poses.h
+inline void runStretchPose() {
+  Serial.println(F("STRETCH"));
+  setFaceWithMode("happy", FACE_ANIM_ONCE);
+  const int bow[8] = {135, 45, 45, 135, 0, 130, 50, 180};
+  smoothMoveServosTo(bow, 600);
+  delayWithFace(1500);
+  runStandPose(1);
+  if (currentCommand == "stretch") currentCommand = "";
+}
+
+// movement-common.h (with the other prototypes)
+void runStretchPose();
+
+// command-processor.h, inside executeActiveCommand()
+else if (cmd == "stretch") runStretchPose();</pre></details>
+  </details>
+
+  <details>
+    <summary>Challenge 5: Measure your pose with the crash counter <span class="level">medium</span></summary>
+    <p><b>Goal:</b> add <code>stretch</code> to the servo stress replay and check it has zero ground hits. Then make a "bad" version with <code>setServoAngle</code> jumps and compare the numbers.</p>
+    <p><b>Where:</b> <code>tools/servo_stress/stress.cpp</code>, the <code>CMDS[]</code> list. Run <code>tools/servo_stress/run.sh</code>.</p>
+    <details><summary>Solution</summary><pre>{"stretch", runStretchPose},</pre><p>The jumping version should show slams on R3 and L3; the gliding one should not. If you can explain <i>why</i>, you understood the whole broken-servo story.</p></details>
+  </details>
+
+  <details>
+    <summary>Challenge 6: A tiny Bluetooth scanner <span class="level">hard</span></summary>
+    <p><b>Goal:</b> a separate small program (a new PlatformIO project, any ESP32) that prints the name and signal strength of every BLE device nearby. This is step 1–2 of the pairing explainer, on its own.</p>
+    <details><summary>Hint</summary><p>Library <code>h2zero/NimBLE-Arduino@1.4.3</code>. You need <code>NimBLEDevice::init("")</code>, <code>NimBLEDevice::getScan()</code>, a class that inherits <code>NimBLEAdvertisedDeviceCallbacks</code> with an <code>onResult()</code> function, and <code>scan-&gt;start(5, nullptr, false)</code>. Look at how <code>stadia-ble.h</code> does it.</p></details>
+    <details><summary>Solution</summary><pre>#include &lt;Arduino.h&gt;
+#include &lt;NimBLEDevice.h&gt;
+
+class Printer : public NimBLEAdvertisedDeviceCallbacks {
+  void onResult(NimBLEAdvertisedDevice* d) override {
+    Serial.printf("%s  %d dBm  \"%s\"\n",
+      d-&gt;getAddress().toString().c_str(), d-&gt;getRSSI(), d-&gt;getName().c_str());
+  }
+};
+
+void setup() {
+  Serial.begin(115200);
+  NimBLEDevice::init("");
+  NimBLEScan* scan = NimBLEDevice::getScan();
+  scan-&gt;setAdvertisedDeviceCallbacks(new Printer(), false);
+  scan-&gt;setActiveScan(true);
+}
+
+void loop() {
+  Serial.println("--- scanning 5 s ---");
+  NimBLEDevice::getScan()-&gt;start(5, false);   // blocking scan, then print again
+  NimBLEDevice::getScan()-&gt;clearResults();
+}</pre><p>Put the Stadia in pairing mode while it runs: you should see its name appear.</p></details>
+  </details>
+
+  <details id="challenge8">
+    <summary>Challenge 8: Don't fall asleep while someone is connected <span class="level">your open part</span></summary>
+    <p><b>Goal:</b> the robot must not enter the 15-minute deep sleep while the Stadia <b>or</b> a phone/laptop on its Wi-Fi is connected.</p>
+    <p><b>Where:</b> <code>src/main.cpp</code>, <code>checkPowerSavingAndDeepSleep()</code>, before the Stage 2 <code>if</code> (line 33).</p>
+    <details><summary>Hint 1: what you can ask</summary><p><code>stadiaPadConnected()</code> → true while the Stadia is connected. <code>WiFi.softAPgetStationNum()</code> → how many devices are on the robot's Wi-Fi.</p></details>
+    <details><summary>Hint 2: how to leave early</summary><p>The top of the same function already shows the pattern: when a command is running it refreshes the timer and <code>return</code>s. Think about whether you want to <i>refresh the timer</i> or just <i>skip</i> the sleep check.</p></details>
+    <details><summary>Hint 3: how to test fast</summary><p>Set <code>DEEP_SLEEP_TIMEOUT_MS</code> in <code>config.h</code> to 60 s for the test, then change it back.</p></details>
+    <p><i>No solution here on purpose: write it, then send it to Claude for a review.</i></p>
+  </details>
+
+  <details>
+    <summary>Challenge 7: Explain it back <span class="level">the real test</span></summary>
+    <p>Without looking, explain out loud (or write) to a friend: <b>(1)</b> why L3 and R4 broke and what fixed it, <b>(2)</b> what happens between pressing A on the Stadia and the robot standing, <b>(3)</b> why the robot stops when you let go of the stick. If you can do all three, you own this project.</p>
+  </details>
+</div>
+
+<script>
+const QUESTIONS = [
+  // ---------------- Servos & PWM ----------------
+  { t: "Servos & PWM", q: "The servo signal runs at 50 Hz. What does that mean?",
+    o: ["The servo turns 50 times per second", "A new pulse is sent every 20 ms", "The servo gets 50 volts", "The pulse is 50 µs long"], a: 1,
+    e: "50 Hz = 50 pulses per second = one every 1000/50 = <b>20 ms</b>. The <i>width</i> of each pulse (not how often it comes) tells the servo which angle to go to." },
+  { t: "Servos & PWM", q: "Coconut maps 0° to 580 µs and 180° to 2320 µs. What pulse width means 90°?",
+    o: ["1160 µs", "1500 µs", "1450 µs", "1740 µs"], a: 2,
+    e: "Halfway between 580 and 2320: 580 + (2320 − 580) / 2 = <b>1450 µs</b>. That is what <code>map(angle, 0, 180, 580, 2320)</code> in <code>setServoAngle()</code> computes." },
+  { t: "Servos & PWM", q: "Why does Coconut use 580–2320 µs instead of the common 500–2400 µs?",
+    o: ["To make the servos faster", "500–2400 drives cheap servos past their internal end-stop, so they stall and burn", "The PCA9685 cannot make 500 µs", "To save battery only"], a: 1,
+    e: "At the very ends of the range a cheap MG90S/SG90 presses against its plastic hard stop and stalls (draws high current). The narrower range keeps a safety cushion. The debug log in <code>debug/README.md</code> tells the original story." },
+  { t: "Servos & PWM", q: "Was 50 Hz the reason the servos broke?",
+    o: ["Yes, it is too slow", "Yes, it is too fast", "No: analog hobby servos are made for 50 Hz. What matters is the pulse width and how the moves are commanded", "No, because the robot uses 100 Hz"], a: 2,
+    e: "MG90S/SG90 are analog servos designed for 50 Hz. Much higher rates can overheat them. The real causes were the <b>moves</b>: instant full-speed jumps and slamming the feet into the floor." },
+  { t: "Servos & PWM", q: "What does the PCA9685 board do for the robot?",
+    o: ["It measures the battery", "It makes 16 servo signals, controlled over just 2 wires (I2C)", "It is the robot's Wi-Fi", "It reads the servo positions back"], a: 1,
+    e: "The ESP32 says \"channel 6: 1450 µs\" over I2C (SDA + SCL), and the PCA9685 keeps producing that pulse by itself. It cannot read anything back: normal hobby servos never report their position." },
+  { t: "Servos & PWM", q: "\"9 g\" on an SG90 servo means…",
+    o: ["It can lift 9 grams", "It weighs about 9 grams", "It has 9 gears", "It pulls 9 amps"], a: 1,
+    e: "It is the servo's own weight (an MG90S is about 13 g). What it can hold is <b>torque</b>, about 1.8–2.2 kg·cm for an MG90S." },
+  { t: "Servos & PWM", q: "An MG90S has about 1.8 kg·cm of torque. How much weight can it hold at the end of a 2 cm lever?",
+    o: ["3.6 kg", "1.8 kg", "0.9 kg", "0.18 kg"], a: 2,
+    e: "Torque = force × lever. 1.8 kg·cm ÷ 2 cm = <b>0.9 kg</b>. A longer leg means less weight it can hold. Only the <i>horizontal</i> distance to the foot counts." },
+  { t: "Servos & PWM", q: "Coconut weighs ~300–400 g. When is a foot servo closest to its limit?",
+    o: ["Standing on 4 legs", "Lying in rest pose", "On 2 legs AND slamming into the floor", "When the servos are relaxed"], a: 2,
+    e: "On 4 legs it uses ~20% of its maximum. On 2 legs ~40%. A slam adds an impact of 2–3× on top, which goes past the maximum. That is exactly what the old wave did to L3 and R4." },
+  { t: "Servos & PWM", q: "Why does the code start each servo's pulse at a different moment (\"phase-staggered\")?",
+    o: ["So the servos move one after another", "So all 8 servos do not draw current at the same instant (a big spike that can reset the brain)", "Because the PCA9685 cannot do it otherwise", "To make the face animation smoother"], a: 1,
+    e: "Each channel's ON time is offset by 450 ticks (~2.2 ms). Only one pulse starts at a time, so the current is spread over the 20 ms frame instead of one big spike." },
+
+  // ---------------- The broken servos ----------------
+  { t: "Broken servos", q: "L3 and R4 kept breaking. What did the investigation find they had in common?",
+    o: ["They had the oldest batteries", "They are the two feet the old wave (and point) moved hard, and they are the two feet that stand at 0°", "They are on the same side", "They had the wrong channel numbers"], a: 1,
+    e: "The plain <code>wave</code> (voice \"hello\", web button, alive-mode) only ever moved L3 + R4, while <code>wave_left</code>/<code>wave_right</code> were shared fairly. They are a diagonal pair, not a side pair." },
+  { t: "Broken servos", q: "In the crash counter, what is a \"slam\"?",
+    o: ["The servo falls off", "One command asks a servo to move ≥ 45° at once, so the motor runs flat out and the gears take the shock when it stops", "Two servos touching", "A Wi-Fi error"], a: 1,
+    e: "The servo has no idea it should be gentle: told to jump, it accelerates at full power and stops hard. The gears take that shock every time." },
+  { t: "Broken servos", q: "Why is a \"ground hit\" worse than a slam in the air?",
+    o: ["It is louder", "The foot hits the floor at full speed while catching the robot's whole weight", "It uses more Wi-Fi", "It is not worse"], a: 1,
+    e: "In the air the servo only moves its own light leg. Hitting the floor, it suddenly has to stop the body too. The counter gives ground hits the highest score (×3)." },
+  { t: "Broken servos", q: "Why did making runStandPose() glide help almost every move?",
+    o: ["Stand is the most fun pose", "Almost every move ends by returning to stand, so before, every move ended with the feet hitting the floor", "It made the robot lighter", "It changed the Wi-Fi"], a: 1,
+    e: "One fix in one function protected dozens of moves. Finding the <i>shared</i> cause is a very valuable debugging habit." },
+  { t: "Broken servos", q: "smoothMoveServosTo() uses a cosine ease. What does that do?",
+    o: ["Moves at the same speed the whole way", "Starts slowly, goes faster in the middle, slows down at the end", "Moves only the hips", "Moves randomly"], a: 1,
+    e: "0.5 × (1 − cos(π·t)) goes 0 → 1 with zero speed at both ends. No hard start and no hard stop, so no shock. It updates every 20 ms (50 Hz)." },
+  { t: "Broken servos", q: "A 150 ms \"glide\" from 0° to 165° still counted as a slam. Why?",
+    o: ["150 ms is too slow", "The servo's top speed is ~60° per 0.1 s, so 165° needs ≥ ~0.28 s: it could not keep up and ran flat out anyway", "The code had a typo", "Glides never work"], a: 1,
+    e: "You cannot ask for a glide faster than the motor's own top speed. 0.3 s is the shortest that is really gentle for that distance." },
+  { t: "Broken servos", q: "Why does lowering the wave top from 180° to 165° protect the servo, while lowering further to 150° barely helps?",
+    o: ["165° is a lucky number", "180° is the very end of the range next to the hard stop. Once you are away from it, a servo moves at full speed whatever the distance, so a shorter swing only saves a little wear", "150° is unsafe", "The servo cannot reach 150°"], a: 1,
+    e: "The counter showed the same stress score for 165 and 150 (only 6% less travel). The important part was leaving the end-stop." },
+  { t: "Broken servos", q: "What does tools/servo_stress do?",
+    o: ["Breaks servos on purpose", "Runs the robot's real movement code on the laptop with a fake Arduino and counts how hard each servo gets hit", "Measures the battery", "Uploads code to the robot"], a: 1,
+    e: "It catches every <code>setServoAngle()</code> call, simulates where the horn really is (~600°/s), and counts slams, ground hits, reversals and end-stop time. You can test a move without risking a real servo." },
+  { t: "Broken servos", q: "Why should you never bend Coconut's legs by hand?",
+    o: ["It tickles", "Forcing a servo backwards turns the whole gear train backwards through its big reduction and strips the plastic teeth", "It resets the Wi-Fi", "It is fine when unpowered"], a: 1,
+    e: "This is called back-driving, and it damages a servo powered or not. It is why the recorder uses on-screen sliders instead of moving the legs by hand." },
+  { t: "Broken servos", q: "The original wave tipped Coconut onto its nose. Why?",
+    o: ["The IMU was broken", "It lifted a front foot while the body still stood like a table, so the empty front corner had nothing under it", "The battery was too heavy", "Wi-Fi lag"], a: 1,
+    e: "A robot is stable when its centre of mass is above the area between the feet on the floor. Lift a corner without shifting the weight first, and it tips toward that corner. A tripod stance (weight moved back) fixes it." },
+
+  // ---------------- Electronics & power ----------------
+  { t: "Power & electronics", q: "Why must the servos never be powered from the XIAO's 3V3 or 5V pin?",
+    o: ["Wrong colour wire", "8 servos can draw several amps; the XIAO's pins and regulator cannot supply that, so it resets or burns", "Servos need 12 V", "It is only a rule for Arduino Uno"], a: 1,
+    e: "Walking draws ~1–2 A, with peaks of 3–5 A. A separate 5–6 V, 5 A converter feeds the PCA9685's V+ terminal." },
+  { t: "Power & electronics", q: "Why must the servo power's GND be connected to the XIAO's GND?",
+    o: ["It doesn't need to be", "A signal voltage only means something compared with a shared 0 V reference", "To charge the battery", "To make it waterproof"], a: 1,
+    e: "Without a common ground, the servo and the ESP32 disagree about what \"0 V\" is, and the pulses become garbage." },
+  { t: "Power & electronics", q: "LiPo vs Li-ion (18650): which is true?",
+    o: ["They are completely different chemistries", "Both are 3.7 V lithium cells. LiPo gives very high current and is lighter (drones); Li-ion has more capacity for the price and a tougher metal can (robots)", "Li-ion cannot power servos", "LiPo is always safer"], a: 1,
+    e: "Drones need 30–100 A, which only LiPo gives at low weight. Coconut needs ~5 A peaks, which good 18650 cells handle easily." },
+  { t: "Power & electronics", q: "Why is a USB power bank a poor choice for Coconut?",
+    o: ["It is too heavy only", "Most give only 2–3 A and switch themselves off when the current is low (robot idle)", "It is 12 V", "It has no USB"], a: 1,
+    e: "Servo peaks overload it, and when the robot stands still it may decide nothing is connected and turn off." },
+  { t: "Power & electronics", q: "Why is \"one 18650 cell + a boost converter to 5 V\" a bad idea for 8 servos?",
+    o: ["Boost converters don't exist", "To deliver 5 A at 5 V, it must pull ~8–10 A from one 3.7 V cell: hot, inefficient, and the cell sags", "It gives too much voltage", "It is perfect"], a: 1,
+    e: "Power in ≈ power out (plus losses). 5 V × 5 A = 25 W; at 3.7 V that is ~7 A before losses. Two cells in series (7.4 V) + a buck converter is much better." },
+  { t: "Power & electronics", q: "The servo board, the face and the IMU share the same 2 wires. How does each know a message is for it?",
+    o: ["They take turns by time", "Each has its own I2C address: PCA9685 0x40, OLED 0x3C, MPU6050 0x68", "They use different colours", "Only one can be connected"], a: 1,
+    e: "Every I2C message starts with an address. The serial command <code>i2c</code> lists every address that answers: your first check after wiring." },
+  { t: "Power & electronics", q: "Before wiring a PCA9685 output to an ESP32 pin to measure a pulse, what must you check?",
+    o: ["The colour of the wire", "That the PCA9685's VCC (logic) is 3.3 V. If it is 5 V, use a resistor divider: ESP32 pins are 3.3 V only", "That Wi-Fi is off", "Nothing"], a: 1,
+    e: "PCA9685 outputs swing to its logic VCC. 5 V into an ESP32 GPIO can damage it." },
+
+  // ---------------- Sensors ----------------
+  { t: "Sensors", q: "The mic level reads in dBFS. What does −90 mean, and what does 0 mean?",
+    o: ["−90 = very loud, 0 = silent", "−90 = silence, 0 = the loudest the mic can measure", "Both are temperatures", "−90 is an error"], a: 1,
+    e: "dBFS = decibels below Full Scale. Numbers are negative; closer to 0 is louder. A quiet room is normally around −60." },
+  { t: "Sensors", q: "A sound counts as a \"burst\" (clap) only if…",
+    o: ["It is longer than 1 s", "It jumps 14 dB above the room noise AND is louder than the gate (−16 dB)", "It is a high note", "The servos are moving"], a: 1,
+    e: "Two checks: relative (jump above the floor) and absolute (the gate). The gate is what stopped Coconut's −33 dB noise from triggering commands. <code>mic test</code>, <code>mic gate</code>, <code>mic jump</code> tune them live." },
+  { t: "Sensors", q: "The mic reads −33 dB in a quiet room. What is the best next step?",
+    o: ["Lower the gate to −40", "Run mic test with the servos holding, then relaxed: if it is much quieter relaxed, the noise is electrical from the servos", "Buy a new robot", "Turn off Wi-Fi forever"], a: 1,
+    e: "Measure before you change thresholds. Electrical noise needs a hardware fix (100 nF + 10 µF on the mic's power, wires away from servo wires), not a software one." },
+  { t: "Sensors", q: "Why is the IMU's \"level\" taken when the robot powers on?",
+    o: ["It is random", "It saves the gravity direction at boot as 0°, so turn it on while it stands flat", "To save battery", "To find Wi-Fi"], a: 1,
+    e: "Tilt is measured relative to that saved direction. Power it on tilted, and \"level\" is wrong for the whole session." },
+  { t: "Sensors", q: "How does fall recovery avoid thrashing the legs while you carry the robot?",
+    o: ["It never runs", "While idle it also requires the robot to lie still (low gyro rate) for 1.5 s before reacting", "It asks you first", "It turns off the IMU"], a: 1,
+    e: "Tilted AND still for <code>FALL_CONFIRM_MS</code> = fallen. Tilted but moving = probably in your hand." },
+
+  // ---------------- Wi-Fi & messages ----------------
+  { t: "Wi-Fi & messages", q: "When you open http://192.168.4.1, where does the web app actually run?",
+    o: ["On the robot's ESP32", "In your phone's or laptop's browser; the robot only sends the page and answers requests", "On Google's servers", "On the PCA9685"], a: 1,
+    e: "The robot stores the page and sends it once. Buttons on the page then send small requests like <code>/cmd?pose=stand</code> back to the robot." },
+  { t: "Wi-Fi & messages", q: "With the Stadia on the laptop (Way 1), how did the robot know about the gamepad?",
+    o: ["Through Bluetooth", "It didn't: Chrome read the gamepad and the page sent the same /cmd requests as the on-screen buttons", "Through USB", "Through the IMU"], a: 1,
+    e: "The browser's Gamepad API gives the page the buttons and sticks. Chrome only reveals a gamepad after you press a button (privacy), which is why \"Connected\" appeared after the first press." },
+  { t: "Wi-Fi & messages", q: "The Atech controller sends \"DRIVE cpg_trot 120\" over and over while you tilt it. Why repeat it?",
+    o: ["UDP needs it", "The robot keeps walking only while packets arrive and stops ~0.9 s after they stop: if the controller dies or loses Wi-Fi, the robot stops by itself", "To make it faster", "It is a bug"], a: 1,
+    e: "This \"dead man's switch\" pattern is used in real robots. The Stadia code uses the same timeout (<code>CONTROLLER_DRIVE_TIMEOUT_MS</code>)." },
+  { t: "Wi-Fi & messages", q: "A button press is sent as \"CTRL 17 wave_left\" several times. What is the 17 for?",
+    o: ["Speed", "A sequence number: UDP may lose a packet, so it is sent a few times, and the robot runs it only once per new number", "Battery level", "Servo channel"], a: 1,
+    e: "UDP is fast but has no delivery guarantee. Repeat + sequence number = reliable enough, and still no double waves." },
+  { t: "Wi-Fi & messages", q: "UDP vs TCP: why do the controllers use UDP?",
+    o: ["UDP is encrypted", "UDP is quick and simple (no connection, no waiting for lost packets), good for small, frequent control messages", "TCP does not work on ESP32", "UDP is more reliable"], a: 1,
+    e: "For control, a fresh message is better than a late one. TCP would wait to resend old lost data." },
+
+  // ---------------- Bluetooth & the Stadia ----------------
+  { t: "Bluetooth & Stadia", q: "In BLE, which role does the robot play with the Stadia?",
+    o: ["Peripheral", "Central: it scans, connects and asks for data, the job a phone or laptop normally does", "Server only", "Neither"], a: 1,
+    e: "The controller is the peripheral (it has data and advertises). The robot is the central." },
+  { t: "Bluetooth & Stadia", q: "What is \"advertising\"?",
+    o: ["Showing ads on the OLED", "The controller repeatedly broadcasts a tiny packet (\"I am Stadia…, a gamepad\") so a central can find it", "Pairing", "Charging"], a: 1,
+    e: "Hold Stadia + Y and it advertises. The robot's scanner hears it and checks if the name starts with \"Stadia\"." },
+  { t: "Bluetooth & Stadia", q: "What is the difference between pairing and bonding?",
+    o: ["No difference", "Pairing = agreeing on a secret key now. Bonding = both saving that key, so next time they reconnect without pairing mode", "Bonding uses glue", "Pairing is Wi-Fi"], a: 1,
+    e: "That is why pressing just the Stadia button reconnects later, and why <code>pad forget</code> exists (it deletes the saved bond)." },
+  { t: "Bluetooth & Stadia", q: "Why did you need to turn off the laptop's Bluetooth first?",
+    o: ["The laptop jams the radio", "The controller reconnects to the host it bonded with last, so it would go to the laptop instead of the robot", "The robot uses the laptop's Bluetooth", "It was not needed"], a: 1,
+    e: "Bonded devices look for their known partner first." },
+  { t: "Bluetooth & Stadia", q: "GATT organises BLE data. Which is right?",
+    o: ["Characteristics contain services", "Services are like folders, characteristics are files inside them; gamepads use HID service 0x1812 with Report characteristic 0x2A4D", "GATT is the Wi-Fi password", "Everything is in one big file"], a: 1,
+    e: "Standard numbers mean any HID host (laptop, phone, robot) knows where the button data lives without special drivers." },
+  { t: "Bluetooth & Stadia", q: "Why does the robot \"subscribe\" to notifications instead of reading the buttons in a loop?",
+    o: ["Reading is impossible", "The controller then sends a report by itself whenever something changes: less radio traffic, faster reaction", "Notifications are encrypted", "To save flash"], a: 1,
+    e: "Polling would waste radio time (shared with Wi-Fi) and add delay." },
+  { t: "Bluetooth & Stadia", q: "If the stick only sends a report when it changes, why does the code still check it every 50 ms?",
+    o: ["It doesn't", "A stick held still sends nothing new, but the walk must keep going and its timeout must be refreshed", "To read the battery", "To blink the LED"], a: 1,
+    e: "State (\"the stick is up\") is acted on continuously; events (\"A was just pressed\") are acted on once." },
+  { t: "Bluetooth & Stadia", q: "Byte 2 of a report is 0x60. A = 0x40, B = 0x20, X = 0x10, Y = 0x08. Which buttons are pressed?",
+    o: ["X and Y", "A and B", "Only A", "A, B and X"], a: 1,
+    e: "0x60 = 0110 0000 = 0x40 + 0x20. <code>r[2] &amp; 0x40</code> is non-zero → A; <code>r[2] &amp; 0x20</code> → B." },
+  { t: "Bluetooth & Stadia", q: "Why does a button run its command only when now && !before?",
+    o: ["To save memory", "It detects the moment of pressing (an edge). Otherwise holding A would send \"stand\" on every check", "Because Bluetooth is slow", "It is a bug"], a: 1,
+    e: "Edge detection: compare this report with the previous one." },
+  { t: "Bluetooth & Stadia", q: "A stick byte reads 128 at rest and 0 when pushed fully up. The code uses y = (128 − r[4]) / 128. What is y fully up?",
+    o: ["−1", "0", "+1", "128"], a: 2,
+    e: "(128 − 0) / 128 = +1. At rest (128 − 128)/128 = 0. Fully down (128 − 255)/128 ≈ −1. Below the dead zone (0.35) the robot ignores it." },
+  { t: "Bluetooth & Stadia", q: "Why does connecting happen in its own FreeRTOS task (stadiaTask)?",
+    o: ["Tasks are faster", "Connecting and pairing can take seconds; in its own task the robot keeps moving and serving the web page meanwhile", "Bluetooth requires it", "To use less flash"], a: 1,
+    e: "The task only copies reports into a buffer (protected by a critical section, because two tasks touch it). The main loop does the slow work." },
+  { t: "Bluetooth & Stadia", q: "The ESP32-S3 has Bluetooth LE but not \"Classic\" Bluetooth. What follows?",
+    o: ["No gamepad can ever work", "BLE gamepads like the Stadia work; Classic-only controllers (for example a PS4 pad) would not connect to it", "Wi-Fi does not work", "It needs a dongle"], a: 1,
+    e: "The original ESP32 has both; the S3, C3 and C6 have BLE only. Check this before choosing a controller for a project." },
+
+  // ---------------- Firmware & tools ----------------
+  { t: "Code & tools", q: "What makes the robot actually do a move?",
+    o: ["A separate thread per move", "Something sets currentCommand (e.g. \"stand\"), and loop() calls executeActiveCommand(), which runs the matching function", "The OLED", "The PCA9685 decides"], a: 1,
+    e: "One string connects every input (web, Atech, Stadia, voice, serial) to every move." },
+  { t: "Code & tools", q: "Why does a plain \"pio run -t upload\" now only upload the robot firmware?",
+    o: ["PlatformIO changed", "platformio.ini has default_envs = esp32dev. Before, it uploaded every environment, one after another, to whatever board was plugged in", "The controller was deleted", "USB is locked"], a: 1,
+    e: "That is probably how the robot firmware once ended up on the controller. Still: always name the board with <code>-e</code> and <code>--upload-port</code>." },
+  { t: "Code & tools", q: "You type in the PlatformIO serial monitor but see nothing. Most likely?",
+    o: ["The keyboard is broken", "Echo was off: the characters were sent but not shown, and the robot only acts after Enter", "Serial does not support typing", "Wrong baud rate always"], a: 1,
+    e: "<code>monitor_echo = yes</code> and <code>monitor_eol = LF</code> in <code>platformio.ini</code> fixed it." },
+  { t: "Code & tools", q: "A leg stands a few degrees crooked. The quickest fix?",
+    o: ["Re-print the leg", "subtrim <servo> <degrees> in the serial monitor, then subtrim save and paste the line into config.h", "Change the PCA9685", "Bend it by hand"], a: 1,
+    e: "Software trim moves the servo's zero a few degrees without unscrewing anything." },
+  { t: "Code & tools", q: "Where do almost all the settings (pins, Wi-Fi name, servo limits, timings) live?",
+    o: ["Spread over every file", "include/config.h", "platformio.ini", "README.md"], a: 1,
+    e: "One file to read before changing anything. <code>START_HERE.md</code> points there too." },
+
+  // ---------------- Next robots ----------------
+  { t: "Next robots", q: "Why does Coconut feel limited in movement?",
+    o: ["Not enough sensors", "Only 2 joints per leg: it cannot place a foot at a chosen 3D point, shift weight sideways well, or step over things", "The ESP32 is too slow", "The face is too small"], a: 1,
+    e: "With 3 joints per leg (hip roll, hip pitch, knee) you get inverse kinematics, real trotting, and reinforcement-learning gaits trained in simulation." },
+  { t: "Next robots", q: "Why is the Feetech STS3215 a good servo for your next robot?",
+    o: ["It is the cheapest", "It reports position, speed, load, voltage and temperature, is precise (4096 steps), strong for its price, and chains on one serial bus", "It needs no power", "It is wireless"], a: 1,
+    e: "Feedback means you see a joint overloading <i>before</i> it breaks, instead of guessing like we did with L3." },
+  { t: "Next robots", q: "Serial-bus servos are daisy-chained on one wire. Why give each one an ID one at a time?",
+    o: ["IDs are optional", "Every new servo comes as ID 1; two with the same ID would both obey and both answer at once, so the replies collide", "To change the colour", "To make them faster"], a: 1,
+    e: "Connect one, set its ID, label it, repeat. After that, chain them in any order." },
+  { t: "Next robots", q: "For legs that carry a robot, which STS3215 version is the better pick?",
+    o: ["C046 (7.4 V, 1:147)", "C044 (7.4 V, 1:191)", "12 V with the 1:345 gears (≈ 30 kg·cm)", "Any, they are the same"], a: 2,
+    e: "High gear ratio = more torque. The weak, easy-to-turn 1:147 and 1:191 versions are meant for a leader arm you move by hand, not for legs. Check the datasheet for the exact code." },
+  { t: "Next robots", q: "Building your own robot: what is the smart first build?",
+    o: ["The whole robot at once", "One leg on a test stand", "Only the software", "Buy a kit and stop"], a: 1,
+    e: "One leg finds most design mistakes cheaply: servo strength, geometry, wiring, inverse kinematics." },
+  // ---------------- Bug fixes (knowledge base) ----------------
+  { t: "Bug fixes", q: "Why did the robot ignore the controller when it was switched back on (Bug 1)?",
+    o: ["The battery was low", "A paired controller comes back with directed advertising, a short \"it's me\" packet with no name, and the filter only accepted names starting with \"Stadia\"", "The robot's Wi-Fi was off", "The controller forgot the robot"], a: 1,
+    e: "Pairing mode and reconnecting send different packets. The fix also accepts directed packets and addresses we hold a pairing with." },
+  { t: "Bug fixes", q: "What is \"directed advertising\"?",
+    o: ["Advertising with a big antenna", "A short packet aimed at one specific device's address, with no name or service list", "Advertising only to phones", "A Wi-Fi feature"], a: 1,
+    e: "It is how a bonded device says \"I'm back\" to the one central it knows, quickly." },
+  { t: "Bug fixes", q: "What does the robot's \"Plan B\" do?",
+    o: ["Reboots every 4 s", "Every 4 s, if a pairing is saved, it calls the saved controller directly by its address for up to 2 s", "Switches to Wi-Fi", "Deletes the pairing"], a: 1,
+    e: "If the scan misses the controller for any reason, the robot still reaches out to it." },
+  { t: "Bug fixes", q: "Why did the log stop at \"connecting...\" with no error (Bug 2)?",
+    o: ["The serial monitor was full", "secureConnection() waits for the encryption result with no time limit, and the result had already arrived before it started waiting", "The controller was off", "The robot ran out of memory"], a: 1,
+    e: "The \"done\" message was lost because nobody was waiting yet. The task waited forever on one line in NimBLEClient.cpp (portMAX_DELAY)." },
+  { t: "Bug fixes", q: "What is a race condition?",
+    o: ["A bug in racing games", "A bug where the result depends on which of two things happens first", "When the CPU is too fast", "When two robots race"], a: 1,
+    e: "Here: the controller's encryption finishing vs. our code starting to wait. Usually our code was first and it worked; sometimes the controller was first and it froze." },
+  { t: "Bug fixes", q: "Why is stadiaWaitEncrypted() safer than secureConnection()?",
+    o: ["It is shorter", "It checks the current state (\"encrypted yet?\") every 50 ms with a time limit, so it cannot miss the event and cannot wait forever", "It uses Wi-Fi", "It skips encryption"], a: 1,
+    e: "Checking state is immune to \"it already happened\". The time limit means the worst case is a clean failure and a retry, never a freeze." },
+  { t: "Bug fixes", q: "After pad forget, why was Stadia + Y never noticed (Bug 3)?",
+    o: ["The controller was broken", "The scanner reported each device only once and never restarted; the controller had already been heard (without a name) and ignored", "Pairing mode was too quiet", "The robot was asleep"], a: 1,
+    e: "Two settings together made a trap: \"skip duplicates\" + \"scan forever\". Now every packet is reported and the scan restarts every 10 s." },
+  { t: "Bug fixes", q: "Why scan in 10-second rounds with clearResults()?",
+    o: ["To save the battery only", "Each round starts fresh (nothing \"already seen\"), and the list of heard devices cannot grow forever", "Because Bluetooth needs it", "To slow the robot down"], a: 1,
+    e: "A fresh start also clears any stale state from earlier rounds." },
+  { t: "Bug fixes", q: "Why do the servos now wake up one by one after relaxing (Bug 4)?",
+    o: ["It looks cooler", "All 8 starting at the same instant made a big current spike that can dip the voltage and reset the ESP32 (dropping Bluetooth and Wi-Fi)", "The PCA9685 can only wake one", "To save flash"], a: 1,
+    e: "Spreading the starts 60 ms apart keeps the current low. Feet go first because they carry the weight." },
+  { t: "Bug fixes", q: "How can you tell whether the robot restarted because the power dipped?",
+    o: ["You can't", "The boot log line \"[Boot] Why did I (re)start?\" says \"Brownout\"", "The face turns red", "The Wi-Fi name changes"], a: 1,
+    e: "The ESP32 remembers its reset reason. Printing it turns a guess into a fact." },
+  { t: "Bug fixes", q: "Why does a Stadia report now refresh lastActivityMs?",
+    o: ["To count button presses", "Using the controller means someone is playing, so the servos should not relax and the robot should not deep-sleep", "To measure Bluetooth speed", "It is required by NimBLE"], a: 1,
+    e: "Before, only servo movement counted as activity, so a connected but quiet controller let the robot fall asleep." },
+  { t: "Bug fixes", q: "A bug fix often reveals the next bug. Why?",
+    o: ["Fixes create bugs", "The first bug stopped the program early, so code after it never ran; once fixed, that later code runs and its bugs show up", "Compilers change", "It doesn't happen"], a: 1,
+    e: "Fixing Bug 1 let the robot reach the encryption step (Bug 2); fixing that let it reach the scanner behaviour after a forget (Bug 3)." },
+];
+
+// ---------- shuffle the options (same order every visit, so saved answers still match) ----------
+QUESTIONS.forEach((q, i) => {
+  let seed = (i + 1) * 2654435761 % 4294967296;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const order = q.o.map((_, k) => k);
+  for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+  const opts = q.o;
+  q.o = order.map(k => opts[k]);
+  q.a = order.indexOf(q.a);
+});
+
+// ---------- state ----------
+const KEY = "coconut-quiz-v1";
+let answers = {};
+try { answers = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { answers = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch (e) {} }
+
+const topics = ["All"].concat([...new Set(QUESTIONS.map(q => q.t))]);
+let topic = "All", onlyWrong = false;
+
+const chips = document.getElementById("chips");
+topics.forEach(t => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.type = "button"; b.textContent = t;
+  b.setAttribute("aria-pressed", t === topic ? "true" : "false");
+  b.onclick = () => { topic = t; [...chips.children].forEach(c => c.setAttribute("aria-pressed", c.textContent === t ? "true" : "false")); render(); };
+  chips.appendChild(b);
+});
+
+function render() {
+  const list = document.getElementById("quizList");
+  list.innerHTML = "";
+  QUESTIONS.forEach((q, i) => {
+    if (topic !== "All" && q.t !== topic) return;
+    const picked = answers[i];
+    if (onlyWrong && !(picked !== undefined && picked !== q.a)) return;
+    const card = document.createElement("div");
+    card.className = "q" + (picked !== undefined ? " done" : "");
+    card.innerHTML = '<div class="topic">' + q.t + '</div><div class="text">' + (i + 1) + ". " + q.q + "</div>";
+    q.o.forEach((opt, j) => {
+      const b = document.createElement("button");
+      b.className = "opt"; b.type = "button"; b.innerHTML = opt;
+      if (picked !== undefined) {
+        b.disabled = true;
+        if (j === q.a) b.classList.add("right");
+        else if (j === picked) b.classList.add("wrong");
+      }
+      b.onclick = () => { answers[i] = j; save(); render(); };
+      card.appendChild(b);
+    });
+    const ex = document.createElement("div");
+    ex.className = "explain";
+    if (picked !== undefined) {
+      const ok = picked === q.a;
+      ex.innerHTML = '<span class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "✓ Right. " : "✗ Not quite. ") + "</span>" + q.e;
+    }
+    card.appendChild(ex);
+    if (picked !== undefined) {
+      const again = document.createElement("button");
+      again.className = "btn"; again.type = "button"; again.textContent = "Try again"; again.style.marginTop = "8px";
+      again.onclick = () => { delete answers[i]; save(); render(); };
+      card.appendChild(again);
+    }
+    list.appendChild(card);
+  });
+  if (!list.children.length) list.innerHTML = '<p class="sub">' + (onlyWrong ? "No mistakes here. 🎉" : "No questions.") + "</p>";
+  updateScore();
+}
+
+function updateScore() {
+  const pool = QUESTIONS.map((q, i) => i).filter(i => topic === "All" || QUESTIONS[i].t === topic);
+  const done = pool.filter(i => answers[i] !== undefined);
+  const right = done.filter(i => answers[i] === QUESTIONS[i].a);
+  document.getElementById("score").textContent = right.length + " right · " + done.length + " / " + pool.length + " answered";
+  document.getElementById("prog").style.width = (pool.length ? (100 * done.length / pool.length) : 0) + "%";
+}
+
+document.getElementById("onlyWrong").onclick = function () {
+  onlyWrong = !onlyWrong; this.setAttribute("aria-pressed", onlyWrong); this.textContent = onlyWrong ? "Show all questions" : "Show only my mistakes"; render();
+};
+document.getElementById("resetBtn").onclick = () => { answers = {}; save(); render(); };
+
+// theme toggle (light / dark / follow system)
+const root = document.documentElement;
+let theme = null;
+try { theme = localStorage.getItem("coconut-quiz-theme"); } catch (e) {}
+if (theme) root.setAttribute("data-theme", theme);
+document.getElementById("themeBtn").onclick = () => {
+  const dark = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  theme = dark ? "light" : "dark";
+  root.setAttribute("data-theme", theme);
+  try { localStorage.setItem("coconut-quiz-theme", theme); } catch (e) {}
+};
+
+render();
+</script>
+</body>
+</html>
