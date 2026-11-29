@@ -50,6 +50,9 @@ class String : public std::string {
   bool equals(const String& o) const { return *this == o; }
   bool equalsIgnoreCase(const String& o) const { return strcasecmp(c_str(), o.c_str()) == 0; }
   int indexOf(const String& s) const { size_t p = find(s); return p == npos ? -1 : (int)p; }
+  int indexOf(const String& s, int from) const { size_t p = find(s, from); return p == npos ? -1 : (int)p; }
+  int indexOf(char c, int from = 0) const { size_t p = find(c, from); return p == npos ? -1 : (int)p; }
+  void trim() { size_t a = find_first_not_of(" \t\r\n"); if (a == npos) { clear(); return; } *this = String(substr(a, find_last_not_of(" \t\r\n") - a + 1)); }
   String substring(size_t a) const { return String(substr(a)); }
   String substring(size_t a, size_t b) const { return String(substr(a, b - a)); }
   int toInt() const { return atoi(c_str()); }
