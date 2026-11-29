@@ -17,7 +17,7 @@ Big robot projects (ROS robots, robot dogs, drones) are far too big for one pers
 | **Clear messages between modules** (ROS topics) | Everything talks through **one command string**, `currentCommand` (section 2). |
 | **A map of the architecture** | This file. |
 | **Naming patterns** (style guides) | `init…()` once, `update…()` every loop, `run…Pose()` a move (section 5). |
-| **Tests and a record of *why*** | `tools/servo_stress/` tests moves on the laptop; `CHANGELOG.md` says what changed and why; `debug/README.md` keeps old bug stories. |
+| **Tests and a record of *why*** | `tools/servo_stress/` and `tools/property_tests/` test moves and safety rules on the laptop; `CHANGELOG.md` says what changed and why; `debug/README.md` keeps old bug stories. |
 
 **Two rules that keep this map true:**
 1. When you add or rename something, update the table in section 6.
@@ -128,6 +128,7 @@ include/
 | `lib/atech_drivers/` | Drivers for the Atech modules (display, buttons, LEDs, IMU, mic, speaker) |
 | `arcade/` | Laptop browser game played with the Atech controller |
 | `tools/servo_stress/` | **Crash counter:** replays every move on the laptop and scores servo abuse |
+| `tools/property_tests/` | **Safety rules:** tests that try hundreds of random inputs against the real servo, move and Studio code (run `tools/property_tests/run.sh`; read its README first) |
 | `tools/simulator.html` | 3D browser simulator of the robot |
 | `learn/coconut-quiz.html` | Explainers, bug knowledge base, quiz, coding challenges |
 | `debug/README.md` | Old bugs and how they were fixed |
@@ -194,6 +195,7 @@ include/
 | change the order things start at power-on | `src/main.cpp` | `startupStandUp` |
 | test how hard a move is on the servos | `tools/servo_stress/stress.cpp` | `CMDS` |
 | undo a change / go back to an older version | `START_HERE.md` | `git restore` |
+| add a safety rule that is checked on every change | `tools/property_tests/props.cpp` | `PROPS` |
 
 ---
 
@@ -204,6 +206,7 @@ include/
 2. Add `void runStretchPose();` to the list in `include/movements/movement-common.h`.
 3. Add `else if (cmd == "stretch") runStretchPose();` in `executeActiveCommand()` in `include/command-processor.h`.
 4. Add it to the crash counter's `CMDS` list in `tools/servo_stress/stress.cpp`, run `tools/servo_stress/run.sh`, and check it has **0 ground hits**.
+   If you allow it on controller buttons (step 5), also add it to the `SAFE` list in `tools/property_tests/props.cpp`: `tools/property_tests/run.sh` fails until you do.
 5. Optional: a web button (`include/captive-portal.h`), a voice phrase (`include/voice/phrases.h`), or allow it on controller buttons (`STUDIO_COMMANDS` in `include/studio/move-studio.h`).
 
 ### Add a setting
@@ -214,6 +217,7 @@ Put it in the right section of `include/config.h` with a comment saying **what i
 - A glide can't be faster than the servo: about 0.1 s per 60°.
 - Never drive a foot into its 180° end-stop while it's in the air (`WAVE_TOP` is 165 for this reason).
 - Check new moves with `tools/servo_stress/run.sh`.
+- After changing moves, the servo code or the Studio, run `tools/property_tests/run.sh`. It checks these rules on hundreds of random cases.
 
 ---
 

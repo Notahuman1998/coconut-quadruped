@@ -148,6 +148,11 @@ We learned these the hard way (two front-left and rear-right feet broke):
    tools/servo_stress/run.sh
    ```
    It replays every move and ranks the servos. Higher number = more abuse.
+6. **Check the safety rules** after changing moves, the servo code or the Studio (laptop, a few seconds):
+   ```bash
+   tools/property_tests/run.sh
+   ```
+   It tries hundreds of random cases against rules like "a pulse never leaves the safe range" and "waking up is gentle". Everything must say `PASS`. New to the idea? Read [`tools/property_tests/README.md`](tools/property_tests/README.md).
 
 ---
 

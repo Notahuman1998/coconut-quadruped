@@ -4,6 +4,17 @@ This file tracks all hardware-safety fixes, architecture refactors, new gaits, a
 
 ---
 
+## [2026-11-30] 🧪 Property Tests: the bugs we fixed are now rules the code is checked against
+**New folder [`tools/property_tests/`](tools/property_tests/README.md)** (read its README: it explains property tests from zero). One command, `tools/property_tests/run.sh`, runs 21 tests on the laptop in a few seconds. Each one states a rule and tries hundreds of random inputs against the **real** servo, move and Studio code (only the servo chip and the clock are fake).
+
+* **Rules now guarded:** pulse always 500–2400 µs (the old 732–2929 µs over-drive of R3/R4); the wake-up (once, feet first, ≥60 ms apart, each servo at its last angle); glides ease and never jump; no safe move drops a foot ≥45° onto the floor; the Studio's limits hold for any text it is sent; controller buttons only get safe commands; the wave moves only the foot, never above 165°; one stand pose; no GPIO used twice; the Kinematics maths (IK undoes FK, mirror rule); and every command a button, voice phrase, pad or remote can send has a handler.
+* **Proof they work:** `python3 tools/property_tests/mutants.py` puts 20 old bugs back, one at a time, in a temporary copy: all 20 turn a test red.
+* **What the first run found (listed as KNOWN issues, not fixed):** `sprinkler` drops a foot 48° at every click; `salsa`, `tiptoe`, `zombie`, `drunk` slam their feet when started from rest (they apply their first frame instantly); R3/L4 stand on the servo's end-stop; the stand-up from rest and the wave entry ask for more than a servo can do (13° and 17° per 20 ms step, limit ~12), and the comment in `glideMsFor()` promises 600 ms for 180° but the formula gives 450 ms.
+* Touched outside the new folder: the stress tool's fake Arduino (`tools/servo_stress/shim/Arduino.h`) gained `String::trim()` and `indexOf(char)` (the Studio code needs them). Docs: `CODE_MAP.md`, `START_HERE.md` section 7.
+* **Not tested on the real robot.** These tests run on the laptop; they changed no firmware.
+
+---
+
 ## [2026-11-29b] 🧹 Dead-Code Cleanup (branch `slim`): how much was really dead? About 1%
 Asked to "delete half the codebase without ruining any feature". Measured first: only **~1.3%** (325 of ~25,600 lines) was provably dead. The rest *is* the features: 3,157 lines of face bitmaps (all 46 are used, through the `FACE_LIST` macro), the two web pages (~5,000 lines), 50+ moves, the Atech remote and its drivers. Going further means choosing which features to drop.
 
