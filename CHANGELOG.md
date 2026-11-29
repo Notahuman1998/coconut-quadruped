@@ -4,6 +4,16 @@ This file tracks all hardware-safety fixes, architecture refactors, new gaits, a
 
 ---
 
+## [2026-11-29b] 🧹 Dead-Code Cleanup (branch `slim`): how much was really dead? About 1%
+Asked to "delete half the codebase without ruining any feature". Measured first: only **~1.3%** (325 of ~25,600 lines) was provably dead. The rest *is* the features: 3,157 lines of face bitmaps (all 46 are used, through the `FACE_LIST` macro), the two web pages (~5,000 lines), 50+ moves, the Atech remote and its drivers. Going further means choosing which features to drop.
+
+* **Removed (C++, 19 lines, found by a scan and confirmed by the compiler):** `stadiaIsDrive()`, `glideServoTo()` (added with the slow stand-up, never used), `emotionName()`, `voiceLastDistance()`, the unused `ServoNames` array (saves 128 bytes of RAM) and the unused `SOUND_WALK_DURATION_MS`. The reserved speaker/touch pins in `config.h` were kept on purpose: they document planned wiring.
+* **Removed (main web page, 306 lines, `include/captive-portal.h`):** JavaScript that no button or other code could reach: the old custom-combo builder and preset shows, the phone tilt-drive, the browser voice buttons, the DIY balance-preset sliders, the "surprise trick" and 4 one-line tab shims, plus the helpers only they used. None of their buttons existed in the page any more. The page is **12 KB smaller in flash**. The live joystick (`initAnalogJoystick`, which runs by itself) was deliberately kept.
+* **Proof nothing broke:** all 4 environments build; the servo stress replay of all moves is byte-identical (same hash); the same 316 distinct serial log strings exist before and after; the main page has 0 syntax errors, the same 48 button-to-function links and the same console output in a real Chrome load; `tools/check_code_map.py` still passes.
+* **Not tested on the real robot** (servos are being repaired). Undo with `git revert` on the `slim` commits, or just don't merge the branch.
+
+---
+
 ## [2026-11-29] 🛟 Save Points (git): every change can now be undone
 * **The project now has its own git repository.** Before, there was no history at all (`git log` was empty), so "go back to the old wave" meant rebuilding it from memory. First save point: tag `baseline` = all 4 environments build, `tools/check_code_map.py` 104/104. **Not yet tested on the real robot.**
 * **Files Changed:**
