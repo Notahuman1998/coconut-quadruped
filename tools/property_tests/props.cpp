@@ -532,8 +532,8 @@ static std::string propPinsUnique(Rng&, int) {
 // KNOWN ISSUES: rules we agreed on that the robot does NOT satisfy yet.
 // They are expected to fail. When you fix one, the runner says "FIXED": delete it from the list.
 // ============================================================================
-// Feet standing on the very end of the pulse range (0 / 180 deg = 580 / 2320 us). R3 and L4
-// rest on the servo's internal hard stop all day. CHANGELOG 2026-11-29 and the R3 post-mortem.
+// Feet standing on the very end of the pulse range (0 / 180 deg = 580 / 2320 us): R4 and L3 at 0,
+// R3 and L4 at 180, right next to the servo's internal hard stop, all day. See CHANGELOG 2026-11-29.
 static std::string knownEndStops(Rng&, int) {
   for (int ch = 4; ch < 8; ch++)
     if (STAND_POSE[ch] < 3 || STAND_POSE[ch] > 177) return fmt("foot channel %d stands at %d deg, on the servo's end-stop (pulse %d us). Stand a few degrees off it, with a subtrim.", ch, STAND_POSE[ch], STAND_POSE[ch] < 90 ? SERVO_MIN_PULSE_US : SERVO_MAX_PULSE_US);

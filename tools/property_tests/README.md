@@ -52,7 +52,7 @@ Three rules are **not true yet**. They are marked `KNOWN`, so the suite stays gr
 | Known issue | What is wrong | How to fix it |
 | --- | --- | --- |
 | `safe_moves_that_slam` | `sprinkler` drops a lifted foot 48° every click. `salsa`, `tiptoe`, `zombie`, `drunk` apply their first frame instantly, which slams from rest | glide into the first frame: `runStandPose(0);` at the top of the gait. `sprinkler` needs its steps glided |
-| `feet_not_on_end_stops` | R3 and L4 stand on the servo's hard stop (0° / 180° = 580 / 2320 µs) | stand a few degrees off it (`STAND_POSE` plus a subtrim). Test on the robot first |
+| `feet_not_on_end_stops` | all four feet stand at the very end of their pulse range (R4 / L3 at 0° = 580 µs, R3 / L4 at 180° = 2320 µs), right next to the servo's internal stop | stand a few degrees off it (`STAND_POSE` plus a subtrim). Test on the robot first |
 | `glides_not_faster_than_servo` | the stand-up from rest (13°/step) and the wave entry (17°/step) ask for more than the ~12°/step a servo can do. The comment in `glideMsFor()` promises 600 ms for 180° but the formula gives 450 | decide: fix the formula or the comment; slow the wave entry |
 
 When you fix one, the runner prints `FIXED`: delete it from the `KNOWN` list (`KNOWN_GROUND_HITS` in `props.cpp` for the first one).
