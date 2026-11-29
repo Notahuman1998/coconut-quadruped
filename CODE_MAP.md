@@ -193,6 +193,7 @@ include/
 | change the Bluetooth pairing / reconnect logic | `include/gamepad/stadia-ble.h` | `stadiaTask` |
 | change the order things start at power-on | `src/main.cpp` | `startupStandUp` |
 | test how hard a move is on the servos | `tools/servo_stress/stress.cpp` | `CMDS` |
+| undo a change / go back to an older version | `START_HERE.md` | `git restore` |
 
 ---
 

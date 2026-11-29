@@ -4,6 +4,15 @@ This file tracks all hardware-safety fixes, architecture refactors, new gaits, a
 
 ---
 
+## [2026-11-29] 🛟 Save Points (git): every change can now be undone
+* **The project now has its own git repository.** Before, there was no history at all (`git log` was empty), so "go back to the old wave" meant rebuilding it from memory. First save point: tag `baseline` = all 4 environments build, `tools/check_code_map.py` 104/104. **Not yet tested on the real robot.**
+* **Files Changed:**
+  * `.gitignore`: also ignores `.DS_Store`, `.env.*`, `*.key`, `secrets.h`, so keys and passwords are never saved.
+  * [`START_HERE.md`](START_HERE.md): new section 8b, "Save points: how to undo anything" (the save loop, undo recipes, the `robot-ok-N` tag habit, what git cannot save).
+  * [`CODE_MAP.md`](CODE_MAP.md): new row "undo a change / go back to an older version".
+
+---
+
 ## [2026-12-06] 🎨 Coconut Studio UI Refresh (Warm Dark Studio Theme)
 * **Files Changed:**
   * [`include/studio/studio-page.h`](include/studio/studio-page.h#L8-L620): Redesigned the Coconut Studio HTML/CSS UI (Move Maker, Controller Mapper, Kinematics, and Guards tabs) to match the main app's warm dark obsidian & amber studio aesthetic—adding frosted glass header and cards, segmented pill navigation, dot-grid engineering blueprint stages for all SVG canvases (`#robot`, `#padSvg`, `#kTop`, `#kSide`), custom range sliders, toggle switch for Live Sync, degree readout badges, timeline frame polish, and card-grid safety guards. **Zero JavaScript logic, API calls, or servo guards were modified.**

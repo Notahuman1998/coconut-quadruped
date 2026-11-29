@@ -161,6 +161,47 @@ We learned these the hard way (two front-left and rear-right feet broke):
 | Web page is blank or does not open | Make sure the phone is on `Coconut_Controller`, then open http://192.168.4.1 by hand. Turn off mobile data if it keeps leaving. |
 | Upload fails | Wrong port, or another program (serial monitor) is using it: close it and try again. Hold the XIAO's **B** (boot) button while plugging in USB if it still fails. |
 | A servo buzzes or gets hot while standing | Its leg is pressing on something, or it is a few degrees off: adjust with `subtrim`. |
+| I changed something and now it is worse | Go back in time: see section 8b. |
+
+---
+
+## 8b. Save points: how to undo anything
+
+A **save point** (git calls it a *commit*) is a photo of the whole project. Take one every time something works, and you can always go back. It needs no internet.
+
+**The save loop** (VS Code terminal, inside this folder):
+
+```bash
+git status                  # which files did I change since the last save point?
+git diff                    # show me the exact lines I changed
+pio run -e esp32dev         # does it still build? (-e names the board; this builds only, it does not upload)
+git add -A                  # put every change into the next save point
+git commit -m "what I changed and why"
+```
+
+**Undo recipes**
+
+| I want to… | Type this |
+| --- | --- |
+| see all save points | `git log --oneline` |
+| see what one save point changed | `git show <id>` (the id is the 7 letters at the start of a `git log --oneline` line) |
+| throw away my unsaved edits in one file (⚠️ they are gone for good) | `git restore include/config.h` |
+| get one file back as it was at an older save point | `git restore --source=baseline include/movements/static-poses.h` |
+| undo a whole save point, but keep the history | `git revert <id>` |
+| look at an old version without changing anything (save or restore your edits first) | `git switch --detach baseline`, then `git switch main` to come back |
+| try a risky idea safely | `git switch -c try-my-idea`. If it goes wrong: `git switch main`, nothing is lost. |
+| name a version that worked on the real robot | `git tag robot-ok-1` |
+
+**Two habits that make it work**
+
+1. **One idea per save point, and write the reason.** "Wave top 165 deg: feet R4/L3 kept breaking" is a message you will thank yourself for next year.
+2. **A tag is a promise.** `baseline` only means "it builds". When a version has been tested on the real robot and behaved, tag it `robot-ok-1`, `robot-ok-2`, ... If the robot misbehaves after an upload, go back to the last `robot-ok` version and upload that one.
+
+**What git cannot save**
+
+* Moves you make in the Studio live **inside the robot's own memory**, not in these files. Screenshot your best ones.
+* Hardware changes (a replaced servo, a moved battery). Write them in `CHANGELOG.md`.
+* Never write an API key or password into a file: it would sit in every save point for ever. The Gemini key stays in `export GEMINI_API_KEY=...`.
 
 ---
 
