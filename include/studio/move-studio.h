@@ -74,6 +74,8 @@ static const StudioCommand STUDIO_COMMANDS[] = {
   {"bow", "Bow"}, {"wiggle", "Wiggle"}, {"shake", "Shake"}, {"point", "Point"}, {"shrug", "Shrug"},
   {"cute", "Cute"}, {"swim", "Swim"}, {"twist", "Twist"}, {"party", "Party"}, {"salsa", "Salsa"},
   {"sprinkler", "Sprinkler"}, {"tiptoe", "Tiptoe"}, {"zombie", "Zombie"}, {"drunk", "Drunk walk"},
+  {"happy", "Happy"}, {"sad", "Sad"}, {"angry", "Angry"}, {"scared", "Scared"}, {"love", "Love"},
+  {"curious", "Curious"}, {"sleepy", "Sleepy"}, {"surprised", "Surprised"},
 };
 static const int STUDIO_COMMAND_COUNT = sizeof(STUDIO_COMMANDS) / sizeof(STUDIO_COMMANDS[0]);
 

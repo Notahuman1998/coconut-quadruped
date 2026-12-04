@@ -43,6 +43,7 @@ The robot's **real** code runs: `servo-controller.h`, `movements/`, `studio/`. O
 | 8 copies of the stand pose | `config_is_sane` | `STAND_POSE` is the only truth; guard numbers are safe |
 | A button on the screen's SCL pin | `no_pin_used_twice` | no GPIO has two jobs |
 | Kinematics tab (frames, joints, IK) | `kinematics.test.js` (6 tests) | IK undoes FK; "miss" is the real distance; left/right legs mirror; "down" hangs straight down; legs use the right servos |
+| New emotion moves could be too fast, fold the body too low or not stop when cancelled | `emotions_are_gentle` | every emotion glides at servo speed, ends standing, and stops promptly when cancelled |
 | A button sends a name the robot does not know | `wiring.py` | every command that anything can send has a handler in the dispatcher |
 
 ## Known issues (red on purpose)
@@ -66,7 +67,7 @@ They need a computer, so they cannot see: Bluetooth reconnect races (the Stadia 
 ```bash
 python3 tools/property_tests/mutants.py
 ```
-It puts 20 of our old bugs back, one at a time, **in a temporary copy** of the project (your files are never touched), and checks that a test turns red. `CAUGHT` is good. `ESCAPED` would be a hole in the tests. This is called *mutation testing*.
+It puts 23 of our old bugs back, one at a time, **in a temporary copy** of the project (your files are never touched), and checks that a test turns red. `CAUGHT` is good. `ESCAPED` would be a hole in the tests. This is called *mutation testing*.
 
 ## Add your own rule
 

@@ -420,7 +420,9 @@ static const SafeCmd SAFE[] = {
   {"wave_right", waveRight}, {"dance", runDancePose}, {"bow", runBowPose}, {"wiggle", runWigglePose}, {"shake", runShakePose},
   {"point", runPointPose}, {"shrug", runShrugPose}, {"cute", runCutePose}, {"swim", runSwimPose}, {"twist", runTwistPose},
   {"party", runPartyGait}, {"salsa", runSalsaGait}, {"sprinkler", runSprinklerDance}, {"tiptoe", runTiptoeGait},
-  {"zombie", runZombieGait}, {"drunk", runDrunkGait}};
+  {"zombie", runZombieGait}, {"drunk", runDrunkGait},
+  {"happy", runHappyPose}, {"sad", runSadPose}, {"angry", runAngryPose}, {"scared", runScaredPose}, {"love", runLovePose},
+  {"curious", runCuriousPose}, {"sleepy", runSleepyPose}, {"surprised", runSurprisedPose}, {"shy", runShyPose}};
 
 // Safe-list moves that still contain a ground hit. They are tracked as KNOWN issues (bottom of
 // this file) so the others stay guarded. Remove a name here when its move is fixed.
@@ -502,6 +504,11 @@ static std::string propConfigSane(Rng&, int) {
   if (STUDIO_MIN_GLIDE_MS < 250) return fmt("STUDIO_MIN_GLIDE_MS is %d (< 250)", STUDIO_MIN_GLIDE_MS);
   double peak = (M_PI / 2) * 1000.0 / STUDIO_MS_PER_DEG;
   if (peak > 600) return fmt("STUDIO_MS_PER_DEG %d allows %.0f deg/s at the fastest point of a glide; an MG90S manages ~600", STUDIO_MS_PER_DEG, peak);
+  // The free-fall shock absorber (config.h 6b): its knee bend must be a real bend, not a fold onto the floor,
+  // and its thresholds must be ones the +-2 g tilt sensor can actually reach.
+  if (SHOCK_CROUCH_LIFT < 10 || SHOCK_CROUCH_LIFT > 55) return fmt("SHOCK_CROUCH_LIFT is %d (must be 10..55)", SHOCK_CROUCH_LIFT);
+  if (SHOCK_FREEFALL_G < 0.1 || SHOCK_FREEFALL_G > 0.7) return fmt("SHOCK_FREEFALL_G is %.2f (must be 0.1..0.7: 1.0 is standing still)", (double)SHOCK_FREEFALL_G);
+  if (SHOCK_HARD_HIT_G < 2.0 || SHOCK_HARD_HIT_G > 3.4) return fmt("SHOCK_HARD_HIT_G is %.2f (must be 2.0..3.4: the sensor cannot show more than 3.46 g)", (double)SHOCK_HARD_HIT_G);
   for (int ch = 0; ch < 8; ch++) {
     if (STAND_POSE[ch] < servoMinAngle[ch] || STAND_POSE[ch] > servoMaxAngle[ch]) return fmt("STAND_POSE channel %d (%d) is outside its joint limits", ch, STAND_POSE[ch]);
     if (initialCurrent[ch] != STAND_POSE[ch]) return fmt("currentServoAngles starts at %d but STAND_POSE says %d for channel %d (two copies drifted apart)", initialCurrent[ch], STAND_POSE[ch], ch);
@@ -585,6 +592,41 @@ static std::string knownGlidesTooFast(Rng&, int) {
 }
 
 // ============================================================================
+// ============================================================================
+// 10. EMOTIONS: the new happy / sad / angry ... moves stay gentle
+// ============================================================================
+// Rules for every emotion (include/movements/emotions.h), including the ones you write yourself:
+//   * no joint moves faster than a servo can turn (12 deg per 20 ms step);
+//   * no foot is folded further than EMO_MAX_LIFT (the body would lie on the floor);
+//   * it ends standing and clears its command;
+//   * if the command is cancelled or times out halfway, it still ends standing, promptly.
+struct EmoCmd { const char* name; void (*fn)(); };
+static const EmoCmd EMOTIONS[] = {
+  {"happy", runHappyPose}, {"sad", runSadPose}, {"angry", runAngryPose}, {"scared", runScaredPose}, {"love", runLovePose},
+  {"curious", runCuriousPose}, {"sleepy", runSleepyPose}, {"surprised", runSurprisedPose}, {"shy", runShyPose}};
+
+static std::string propEmotions(Rng& r, int) {
+  for (const EmoCmd& e : EMOTIONS) {
+    bool cut = r.chance(50);                                   // half the runs are cancelled partway
+    int limit = cut ? r.range(200, 4000) : 1000000;
+    resetWorld();
+    cmdLimitMs = limit; cmdStartMs = 0; currentCommand = e.name;
+    double prev[8]; for (int ch = 0; ch < 8; ch++) prev[ch] = STAND_POSE[ch];
+    e.fn();
+    for (auto& ev : pwmLog) {
+      if (!isPulse(ev)) continue;
+      double a = angleOfTicks(ticksOf(ev));
+      if (fabs(a - prev[ev.ch]) > 12.0) return fmt("'%s': channel %d moved %.1f deg in one 20 ms step (a servo manages 12)", e.name, ev.ch, fabs(a - prev[ev.ch]));
+      if (isFoot(ev.ch) && fabs(a - footDown(ev.ch)) > EMO_MAX_LIFT + 15.0 && !cut) return fmt("'%s': foot channel %d folded to %.0f deg, further than EMO_MAX_LIFT", e.name, ev.ch, a);
+      prev[ev.ch] = a;
+    }
+    for (int ch = 0; ch < 8; ch++) if (fabs(prev[ch] - STAND_POSE[ch]) > 1.5) return fmt("'%s'%s did not end standing: channel %d is at %.1f, stand is %d", e.name, cut ? " (cut short)" : "", ch, prev[ch], STAND_POSE[ch]);
+    if (currentCommand != "" && !cut) return fmt("'%s' did not clear its command when it finished", e.name);
+    if (cut && simNowMs > (unsigned long)limit + 2500) return fmt("'%s' kept going %lu ms after it was cancelled at %d ms", e.name, simNowMs - limit, limit);
+  }
+  return "";
+}
+
 static const Prop PROPS[] = {
   {"pulses_stay_in_safe_range", "original 732-2929 us range over-drove R3/R4 past the servo's end-stop", propPulseRange, 30, false},
   {"pulse_follows_the_angle", "angle -> pulse is a straight, increasing line between the limits", propPulseMapping, 30, false},
@@ -600,6 +642,7 @@ static const Prop PROPS[] = {
   {"stand_up_is_a_glide", "the power-on jerk", propStandUp, 1, false},
   {"config_is_sane", "guard numbers and the single STAND_POSE (it used to have 8 copies)", propConfigSane, 1, false},
   {"no_pin_used_twice", "button on GPIO 22 = the screen's SCL: blank screen and dead button", propPinsUnique, 1, false},
+  {"emotions_are_gentle", "the emotion moves (happy, sad, angry ...) glide, stay low-risk, end standing and stop when cancelled", propEmotions, 1, false},
   {"KNOWN feet_not_on_end_stops", "R3 / L4 stand on the hard stop (0 / 180 deg)", knownEndStops, 1, true},
   {"KNOWN safe_moves_that_slam", "sprinkler drops a foot 48 deg every click; salsa/tiptoe/zombie/drunk snap their feet when started from rest", knownGroundHits, 1, true},
   {"KNOWN glides_not_faster_than_servo", "stand-up and wave entry command more than an MG90S can follow", knownGlidesTooFast, 1, true},

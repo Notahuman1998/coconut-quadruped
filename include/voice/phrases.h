@@ -37,6 +37,11 @@ static const VoicePhrase VOICE_PHRASES[] = {
   {"shake", "shake"}, {"wiggle", "wiggle"}, {"twist", "twist"}, {"bounce", "bounce"}, {"cute", "cute"},
   {"play dead", "dead"}, {"dead", "dead"}, {"bang", "dead"}, {"swim", "swim"}, {"point", "point"},
   {"balance", "imu_balance"}, {"shrug", "shrug"},
+  // --- emotions (movements/emotions.h) ---
+  {"be happy", "happy"}, {"happy", "happy"}, {"good boy", "happy"}, {"be sad", "sad"}, {"sad", "sad"},
+  {"be angry", "angry"}, {"angry", "angry"}, {"be scared", "scared"}, {"scared", "scared"},
+  {"i love you", "love"}, {"love", "love"}, {"be curious", "curious"}, {"curious", "curious"},
+  {"sleepy", "sleepy"}, {"surprise", "surprised"}, {"surprised", "surprised"}, {"shy", "shy"},
   // --- crazy modes ---
   {"beat", "beat"}, {"music", "beat"}, {"dance to the music", "beat"}, {"feel the beat", "beat"},
   {"echo", "echo"}, {"copy me", "echo"}, {"repeat after me", "echo"},

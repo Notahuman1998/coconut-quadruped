@@ -1057,6 +1057,42 @@ const char index_html[] PROGMEM = R"rawliteral(
         -->
       </div>
 
+      <div class="pose-section-label" style="margin-top:16px;">🎭 Emotions (face + body)</div>
+      <div class="pose-grid">
+        <button class="btn-pose-card" onclick="pose('happy')">
+          <span class="pose-icon">😄</span>
+          <span>Happy</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('sad')">
+          <span class="pose-icon">😢</span>
+          <span>Sad</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('angry')">
+          <span class="pose-icon">😠</span>
+          <span>Angry</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('scared')">
+          <span class="pose-icon">😨</span>
+          <span>Scared</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('love')">
+          <span class="pose-icon">🥰</span>
+          <span>Love</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('curious')">
+          <span class="pose-icon">🤔</span>
+          <span>Curious</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('sleepy')">
+          <span class="pose-icon">😴</span>
+          <span>Sleepy</span>
+        </button>
+        <button class="btn-pose-card" onclick="pose('surprised')">
+          <span class="pose-icon">😲</span>
+          <span>Surprised</span>
+        </button>
+      </div>
+
       <div class="pose-section-label" style="margin-top:16px;">🌊 50Hz Sinusoidal CPG &amp; Center Spins</div>
       <div class="pose-grid">
         <!-- Commented out:

@@ -76,6 +76,17 @@ void runTwistPose();
 void runBouncePose();
 void runJumpPose();
 
+// Emotion moves (defined in emotions.h): the same names as the OLED faces
+void runHappyPose();
+void runSadPose();
+void runAngryPose();
+void runScaredPose();
+void runLovePose();
+void runCuriousPose();
+void runSleepyPose();
+void runSurprisedPose();
+void runShyPose();
+
 // Dynamic Locomotion Gaits Prototypes (defined in dynamic-gaits.h)
 void runSwimPose();
 void runWormPose();

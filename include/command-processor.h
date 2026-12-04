@@ -76,6 +76,16 @@ inline void executeActiveCommand() {
   else if (cmd == "stomp") runDinoStompGait();
   else if (cmd == "drunk") runDrunkGait();
   else if (cmd == "jump") { runJumpPose(); if (currentCommand == "jump") currentCommand = ""; }
+  // Emotion moves (movements/emotions.h): they clear currentCommand themselves
+  else if (cmd == "happy") runHappyPose();
+  else if (cmd == "sad") runSadPose();
+  else if (cmd == "angry") runAngryPose();
+  else if (cmd == "scared") runScaredPose();
+  else if (cmd == "love") runLovePose();
+  else if (cmd == "curious") runCuriousPose();
+  else if (cmd == "sleepy") runSleepyPose();
+  else if (cmd == "surprised") runSurprisedPose();
+  else if (cmd == "shy") runShyPose();
   else if (cmd == "imu_balance") runImuBalanceMode();
   else if (cmd == "imu_3leg") runImuThreeLegBalanceMode();
   else if (cmd == "imu_2leg") runImuTwoLegBalanceMode(false);

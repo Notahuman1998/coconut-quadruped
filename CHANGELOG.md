@@ -4,6 +4,26 @@ This file tracks all hardware-safety fixes, architecture refactors, new gaits, a
 
 ---
 
+## [2026-12-07b] 🛬 The free-fall shock absorber is back (as a setting)
+The servos that "failed" turned out to have **torn solder joints** (resoldered, working again), not weak gears. So the active shock absorber of 2026-11-08 is restored: when the robot is dropped, it **bends all 4 knees** (feet lifted `SHOCK_CROUCH_LIFT` = 40°) like landing gear, then glides back to stand once the tilt sensor has felt calm for 300 ms (or after 3 s).
+
+* **A setting, not a rewrite:** `SHOCK_ABSORBER_ACTIVE` in `include/config.h` section 6b (1 = knees bend, 0 = go limp like before). The thresholds are there too: falling below `0.42 g`, a violent hit above `3.0 g` still cuts the power, so the gears can turn freely.
+* **Why a safety valve stays:** `debug/README.md` item 11 explains the worry: a stiff servo that is hit back-drives its gearbox. That worry was never tested, only reasoned, and the solder finding does not settle it. If a drop ever leaves a servo with a click or a slack joint, set `SHOCK_ABSORBER_ACTIVE` to 0.
+* **Limits:** works only while the servos are switched on (after the idle relax they need ~0.5 s to wake, longer than a short fall). A drop from ~10 cm lasts ~140 ms, and the sensor is read every 50 ms, so only 2 or 3 readings see it: the first one triggers the bend.
+* **Not tested on the robot, and cannot be on the laptop** (it needs the real tilt sensor). Checked: the firmware builds; `config_is_sane` now guards the new numbers (knee bend 10..55°, thresholds the ±2 g sensor can reach); 23 mutants, all caught. **Test it gently:** hold the robot 3 cm over a soft towel and let go, then 5 cm, and watch the serial monitor for `[Shock] free fall: knees bent`.
+
+---
+
+## [2026-12-07] 🎭 Emotion moves: happy, sad, angry, scared, love, curious, sleepy, surprised (+ shy for you)
+The robot had faces for many emotions but only a few moves that showed them. New file [`include/movements/emotions.h`](include/movements/emotions.h): an emotion is a **table of keyframes** (foot lift and hip swing per leg, glide time, pause), played by one small engine, `emoPlay()`. Nobody has to think about mirrored servos or angles any more.
+
+* **The 8 moves:** `happy` (3 bounces, then a wagging bottom), `sad` (slow droop and a sigh), `angry` (lean in, stomp, shake), `scared` (tuck in, tremble, peek), `love` (slow sway, snuggle), `curious` (nose up, head tilts, sniff), `sleepy` (nods off three times, wakes with a start), `surprised` (flinch, look up, double take). **`shy`** is deliberately left empty (it just prints a message): it is yours to write, 3 to 6 keyframes.
+* **Safety built into the engine:** every keyframe is a glide, never slower than 3 ms per degree of change; feet are never lifted past 55° and never pushed below standing (no end-stop contact); every emotion starts and ends standing; a cancelled command stops the move at the next keyframe.
+* **Where you find them:** the Poses tab (new "Emotions" card), the Studio controller-button list, voice phrases ("be happy", "i love you"…), and alive mode now picks `happy`, `curious`, `love` and `sleepy` among its random antics (their time limits are 8–10 s).
+* **Tested on the laptop, not on the robot:** new rule `emotions_are_gentle` (22 tests, 2 new mutants: both caught); the stress counter shows 0 ground hits for all 8; the firmware builds. The keyframe numbers are a first guess: tune them on the real robot (they change the body shape, and the servos are being repaired).
+
+---
+
 ## [2026-11-30] 🧪 Property Tests: the bugs we fixed are now rules the code is checked against
 **New folder [`tools/property_tests/`](tools/property_tests/README.md)** (read its README: it explains property tests from zero). One command, `tools/property_tests/run.sh`, runs 21 tests on the laptop in a few seconds. Each one states a rule and tries hundreds of random inputs against the **real** servo, move and Studio code (only the servo chip and the clock are fake).
 

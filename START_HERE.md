@@ -123,7 +123,7 @@ The servos must be at a known angle **before** you screw the legs on, or the rob
 
 ## 6. Play with it
 
-1. On your phone, join the Wi-Fi **`Coconut_Controller`**, password **`12345678`**.
+1. On your phone, join the Wi-Fi **`Coconut_Controller`**, password **`AP_PASS`** from `include/config.h`.
 2. The web app usually opens by itself. If not, open **http://192.168.4.1**.
 3. Try **Stand**, **Wave Left**, **Wave Right**, **Dance**, and the arrows to walk.
 

@@ -110,6 +110,7 @@ include/
   movements/                  ALL MOVES
     movement-common.h           servo names (R1..L4), smoothMoveServosTo(), list of all moves
     static-poses.h              moves in place: stand, rest, wave, dance, bow…
+    emotions.h                  emotion moves (happy, sad, angry, scared, love…) built from keyframe tables
     dynamic-gaits.h             walking: step-by-step gaits and smooth 50 Hz "CPG" gaits
   sensors/                    IMU (tilt, falls, balance modes), microphone, clap commands
   behaviors/                  alive mode, fall recovery, puppet, beat dance, rhythm echo
@@ -183,6 +184,7 @@ include/
 | change the Atech controller's pins | `include/config.h` | `ATECH_GRID_L_PIN_A` |
 | see what a command name does | `include/command-processor.h` | `executeActiveCommand` |
 | add a new pose | `include/movements/static-poses.h` | `runBowPose` |
+| add or tune an emotion move (a table of keyframes) | `include/movements/emotions.h` | `runSadPose` |
 | add a new smooth gait | `include/movements/dynamic-gaits.h` | `applyCpgFramePerLeg` |
 | add a serial command | `include/command-processor.h` | `handleSerialCli` |
 | add a web address (API) | `include/studio/studio-api.h` | `registerStudioRoutes` |
@@ -208,6 +210,12 @@ include/
 4. Add it to the crash counter's `CMDS` list in `tools/servo_stress/stress.cpp`, run `tools/servo_stress/run.sh`, and check it has **0 ground hits**.
    If you allow it on controller buttons (step 5), also add it to the `SAFE` list in `tools/property_tests/props.cpp`: `tools/property_tests/run.sh` fails until you do.
 5. Optional: a web button (`include/captive-portal.h`), a voice phrase (`include/voice/phrases.h`), or allow it on controller buttons (`STUDIO_COMMANDS` in `include/studio/move-studio.h`).
+
+### Add an emotion (easier than a pose: no servo numbers)
+1. In `include/movements/emotions.h`, copy a `run...Pose()` function. Its table has one line per keyframe: how far each leg's foot is lifted (`lift`), how far each hip swings (`swing`), the glide time and a pause. Leg order: front-right, rear-right, front-left, rear-left.
+2. Do steps 2 and 3 of the recipe above (prototype in `include/movements/movement-common.h`, one line in `executeActiveCommand()`).
+3. Add it to the `EMOTIONS` list in `tools/property_tests/props.cpp` and the `SAFE` list. `tools/property_tests/run.sh` then checks it is gentle, ends standing and stops when cancelled.
+4. Optional: a button in the Poses tab (`include/captive-portal.h`), `STUDIO_COMMANDS`, a phrase in `include/voice/phrases.h`.
 
 ### Add a setting
 Put it in the right section of `include/config.h` with a comment saying **what it does and its unit**. Use it by name. Never copy the number into another file.

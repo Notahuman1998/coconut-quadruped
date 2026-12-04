@@ -152,8 +152,10 @@ inline void updateAliveMode() {
 
   // ---- 5. random antics ----
   if ((long)(now - aliveNextAnticMs) >= 0) {
-    static const char* const antics[] = {"wiggle", "twist", "tiptoe", "bow", "cute", "shrug", "salsa", "ripple", "bounce", "wave"};
-    static const unsigned long limitMs[] = {5000, 5000, 2200, 5000, 5000, 5000, 3500, 2500, 5000, 5000};
+    static const char* const antics[] = {"wiggle", "twist", "tiptoe", "bow", "cute", "shrug", "salsa", "ripple", "bounce", "wave",
+                                            "happy", "curious", "love", "sleepy"};
+    static const unsigned long limitMs[] = {5000, 5000, 2200, 5000, 5000, 5000, 3500, 2500, 5000, 5000,
+                                            8000, 8000, 9000, 10000};   // emotions are slow: give them time to finish
     int pick = random(sizeof(antics) / sizeof(antics[0]));
     Serial.printf("[Alive] Bored -> %s\n", antics[pick]);
     aliveMood = "curious";

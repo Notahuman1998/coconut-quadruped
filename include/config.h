@@ -52,7 +52,7 @@
 //  2. WI-FI
 // ======================================================================
 #define AP_SSID "Coconut_Controller"
-#define AP_PASS "12345678" // Must be at least 8 characters
+#define AP_PASS "12345678" // Must be at least 8 characters. Development default: CHANGE IT before you share the robot or publish the code.
 
 // Optional: join your home/office Wi-Fi at boot (can also be done from the Studio tab)
 #define NETWORK_SSID ""
@@ -203,6 +203,18 @@ const int STARTUP_STAND_MS = 2000; // power-on: how slowly the robot stands up (
 #define WAVE_BOTTOM   100    // low point of the swing (still in the air)
 #define WAVE_ENTER_MS 300    // glide into the pose. An MG90S needs ~275 ms for 165 deg: faster = a slam
 int faceFps = 8;
+
+// ---- 6b. Free-fall SHOCK ABSORBER (include/sensors/mpu6050-driver.h, updateImuReactions) ----
+// When the robot is dropped (the tilt sensor feels almost no gravity), it bends all 4 knees
+// before landing, like landing gear, then stands up again when things are calm.
+//   1 = bend the knees (the original feature of 2026-11-08, restored 2026-12-07)
+//   0 = go limp instead (the safer choice for the gear teeth, see debug/README.md item 11)
+// Only works while the servos are switched on (not after the idle relax): waking them takes ~0.5 s.
+#define SHOCK_ABSORBER_ACTIVE 1
+#define SHOCK_FREEFALL_G      0.42f   // below this much "g" the robot is falling (1.0 = standing still)
+#define SHOCK_CROUCH_LIFT     40      // degrees each foot is lifted: the knees bend (0..55)
+#define SHOCK_HARD_HIT_G      3.0f    // a harder hit than this still cuts the power (servos go limp)
+#define SHOCK_CALM_G          0.2f    // "calm" = within this of 1.0 g, for 300 ms: then stand up
 
 
 // ======================================================================

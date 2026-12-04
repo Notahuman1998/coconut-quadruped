@@ -9,7 +9,7 @@ This directory houses all hardware sensor drivers and closed-loop sensor control
 1. **[`mpu6050-driver.h`](mpu6050-driver.h)**
    * Low-level I2C register driver (`0x68` / `0x69`) for the **MPU6050 6-Axis IMU** (3-Axis Accelerometer + 3-Axis Gyroscope + Silicon Thermometer).
    * Computes calibrated Pitch (`imuPitch`), Roll (`imuRoll`), integrated Gyro Yaw Heading (`imuYaw`), True 3D Tilt from Upright (`imuTiltDeg`, `0°–180°`), and total G-Force (`imuGForce`).
-   * Includes [`updateImuReactions()`](mpu6050-driver.h) which cuts servo PWM (`relaxServos()`) if the robot experiences an accidental free-fall (`< 0.35g`) or hard impact (`> 2.6g`).
+   * Includes [`updateImuReactions()`](mpu6050-driver.h) the drop reflex. With `SHOCK_ABSORBER_ACTIVE 1` (config.h 6b) it bends all 4 knees when the robot is dropped and stands up when calm; a violent hit (`> SHOCK_HARD_HIT_G`) cuts the servo PWM (`relaxServos()`). With `0` it cuts the PWM on any drop (`< 0.35g`) or hard impact (`> 2.6g`).
 2. **[`imu-modes.h`](imu-modes.h)**
    * All closed-loop IMU behaviors and learning labs:
      * `runImuBalanceMode()` (`imu_balance`) — 4-Leg Full PID Self-Balancing

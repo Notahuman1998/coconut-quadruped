@@ -317,21 +317,58 @@ inline void initImu() {
   calibrateImuLevel();
 }
 
+void runStandPose(int face);   // movements/static-poses.h (a later header)
+
+// Reflexes when the robot is dropped. Polls the tilt sensor every 50 ms.
+//   SHOCK_ABSORBER_ACTIVE 1 (config.h 6b): falling -> bend all 4 knees at once (landing gear);
+//        calm again for 300 ms (or 3 s have passed) -> glide back to stand;
+//        a violent hit (> SHOCK_HARD_HIT_G) still cuts the power, so the gears can turn freely.
+//   SHOCK_ABSORBER_ACTIVE 0: falling or hard hit -> servos go limp.
 inline void updateImuReactions() {
   if (!imuConnected) return;
   static unsigned long lastPoll = 0;
-  if (millis() - lastPoll >= 50) {
-    lastPoll = millis();
-    readImuCalibrated();
+  if (millis() - lastPoll < 50) return;
+  lastPoll = millis();
+  readImuCalibrated();
 
-    // HARDWARE PROTECTION ONLY (No uncommanded servo movements!):
-    // If the robot is dropped (free-fall < 0.35g) or suffers a hard impact (> 2.6g) while idle,
-    // immediately cut PWM (relaxServos) so the gears are NOT fighting the impact!
-    if (currentCommand == "" && (imuGForce < 0.35f || imuGForce > 2.60f)) {
+#if SHOCK_ABSORBER_ACTIVE
+  static unsigned long crouchedSinceMs = 0;    // 0 = knees are not bent by the shock absorber
+  static uint8_t calmPolls = 0;
+  if (crouchedSinceMs != 0) {
+    if (imuGForce > SHOCK_HARD_HIT_G) {        // violent hit: let go, do not fight it
+      crouchedSinceMs = 0;
       relaxServos();
-      setFaceWithMode("surprised", FACE_ANIM_ONCE);
+      Serial.println(F("[Shock] hard hit: servos limp"));
+      return;
     }
+    calmPolls = (fabsf(imuGForce - 1.0f) < SHOCK_CALM_G) ? calmPolls + 1 : 0;
+    if (currentCommand != "" || calmPolls >= 6 || millis() - crouchedSinceMs > 3000) {
+      crouchedSinceMs = 0;
+      if (currentCommand == "") runStandPose(1);   // a glide (a new command stands up first anyway)
+    }
+    return;
   }
+  // Falling while idle and powered: bend the knees NOW (no time for a glide in the air).
+  if (currentCommand == "" && !servosRelaxed && imuGForce < SHOCK_FREEFALL_G) {
+    static const int8_t footSign[4] = {+1, -1, +1, -1};          // R4, R3, L3, L4: + = foot lifts
+    static const uint8_t foot[4] = {R4, R3, L3, L4};
+    for (int i = 0; i < 4; i++) {
+      int lift = constrain(SHOCK_CROUCH_LIFT, 0, 55);
+      setServoAngleSync(foot[i], STAND_POSE[foot[i]] + footSign[i] * lift);
+    }
+    crouchedSinceMs = millis();
+    calmPolls = 0;
+    setFaceWithMode("surprised", FACE_ANIM_ONCE);
+    Serial.println(F("[Shock] free fall: knees bent"));
+  }
+#else
+  // Hardware protection only: dropped (< 0.35 g) or hit hard (> 2.6 g) while idle -> cut the power
+  // so the gears are not fighting the impact.
+  if (currentCommand == "" && (imuGForce < 0.35f || imuGForce > 2.60f)) {
+    relaxServos();
+    setFaceWithMode("surprised", FACE_ANIM_ONCE);
+  }
+#endif
 }
 
 #endif // SESAME_SIMULATION

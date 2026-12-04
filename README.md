@@ -100,7 +100,7 @@ Sesame_Robot/
 When you connect your phone or laptop to the robot's Wi-Fi network, the Captive Portal opens automatically (or navigate to `http://192.168.4.1` or `http://sesame-robot.local`).
 
 * **Default Wi-Fi SSID:** `Coconut_Controller`
-* **Default Password:** `12345678`
+* **Default Password:** the `AP_PASS` value in `include/config.h` (change it before you share your robot)
 
 ### Web App Tabs
 1. **🕹️ Steer:** Tactile D-Pad (Forward, Backward, Left, Right, Emergency Stop), quick shortcuts (Stand, Rest, Pack, Coconut Party, Army Crawl, Sprinkler…), the **📍 Come Here** card (live signal, arrive target, last scan) and the **🎤 Sound Commands** card (live mic level, burst counter, on/off).
@@ -137,6 +137,7 @@ When you connect your phone or laptop to the robot's Wi-Fi network, the Captive 
 | `wiggle` | `runWigglePose()` | Play-bow with happy puppy butt & tail waggle. |
 | `twist` | `runTwistPose()` | Rhythmic body roll & torso twist. |
 | `bounce` | `runBouncePose()` | Excited 4-legged pronk hop onto toes. |
+| `happy` · `sad` · `angry` · `scared` · `love` · `curious` · `sleepy` · `surprised` · `shy` | `runHappyPose()` … (`include/movements/emotions.h`) | **Emotion moves**: a face plus a short body performance (bounces and a wagging bottom, a slow sigh, stomping, trembling, swaying, a head tilt, nodding off, a startled look). Each is a table of keyframes, played as slow glides. `shy` is yours to write. Also in the Poses tab, and alive mode picks some at random. |
 | `party` | `runPartyGait()` | **🥥 Coconut Party:** bounce → spin left → hip shimmy → spin right → butt wiggle → bow (×2). The "Hey Coconut" fun gait. |
 | `army_crawl` | `runArmyCrawlGait()` | **50Hz CPG:** low belly crawl, body 32° down, short careful steps. |
 | `ripple` | `runRippleGait()` | **50Hz CPG:** one leg at a time (FR → RR → FL → RL) with a sharp lift pulse. |
@@ -435,7 +436,7 @@ When connected over USB Serial Monitor:
    ```bash
    pio device monitor -b 115200
    ```
-5. Connect your phone to `Coconut_Controller` Wi-Fi (password `12345678`) and start exploring!
+5. Connect your phone to `Coconut_Controller` Wi-Fi (password: `AP_PASS` in `include/config.h`) and start exploring!
 
 ### Handheld controller (optional)
 ```bash
