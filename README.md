@@ -2,6 +2,10 @@
 
 <p align="center"><img src="docs/media/coconut.gif" width="360" alt="Coconut spinning in place, seen from above"></p>
 
+### 🎬 Watch it walk
+
+https://github.com/user-attachments/assets/f6ead991-565d-49ca-a716-d470b20680d7
+
 Coconut is a small **4-legged robot dog** with 8 servo motors, a face on a tiny OLED screen, and a control app on your phone. It runs on a **Seeed XIAO ESP32-S3** and is programmed in C++ with **PlatformIO**.
 
 > **Credit:** Coconut is my build of the open-source [Sesame Robot](https://github.com/dorianborian/sesame-robot) by dorianborian, extended with emotion moves, Bluetooth gamepad control and property tests. Licensed under [Apache-2.0](LICENSE), like the original.
