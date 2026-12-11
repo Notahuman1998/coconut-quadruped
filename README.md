@@ -1,5 +1,7 @@
 # 🤖 Sesame Robot ("Coconut")
 
+> **Credit:** Coconut is my build of the open-source [Sesame Robot](https://github.com/dorianborian/sesame-robot) by dorianborian, extended with emotion moves, Bluetooth gamepad control and property tests. Licensed under [Apache-2.0](LICENSE), like the original.
+
 > **New here? Read [START_HERE.md](START_HERE.md) first.** It takes you from parts to a standing, waving robot in 9 short steps. This README is the full manual.
 >
 > **Make moves and map the controller without code:** open `http://192.168.4.1/studio` (code: `include/studio/`).
