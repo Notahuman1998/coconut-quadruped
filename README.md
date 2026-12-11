@@ -44,7 +44,7 @@ New to robots? **You don't need to read everything.** Pick one row:
 | I want to… | Go here |
 | :--- | :--- |
 | 🔧 **Build my own Coconut** | [START_HERE.md](START_HERE.md): 9 short steps, from a box of parts to a robot that stands and waves |
-| 🖥️ **Try it without a robot** | [3D simulator](tools/simulator.html): download the file and open it in Chrome |
+| 🖥️ **Try it without a robot** | [3D simulator](https://notahuman1998.github.io/coconut-quadruped/tools/simulator.html): opens in your browser, on a phone or a laptop ([source](tools/simulator.html)) |
 | 🧭 **Understand the code** | [CODE_MAP.md](CODE_MAP.md): what every folder does, and "I want to change… → this file" |
 | 🎓 **Test what I learned** | [Coconut quiz](learn/coconut-quiz.html): download and open in a browser |
 
