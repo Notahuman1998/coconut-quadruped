@@ -216,7 +216,8 @@ git commit -m "what I changed and why"
 | --- | --- |
 | [`CODE_MAP.md`](CODE_MAP.md) | **How the code is organised**, and where to change what ("I want to change… → file") |
 | [`learn/coconut-quiz.html`](learn/coconut-quiz.html) | **Quiz + explainers + coding challenges.** Open it in a browser to test what you learned |
-| [`README.md`](README.md) | The full manual: every move, every serial command, the web app, the maths |
+| [`README.md`](README.md) | **The map**: what Coconut can do, with one short section per topic |
+| [`docs/`](docs/) | **One page per topic**: [electronics](docs/electronics.md), [firmware & serial commands](docs/firmware.md), [robotics math](docs/robotics-math.md), [gaits & moves](docs/gaits.md), [web app & API](docs/web-and-api.md), [voice & AI](docs/voice-and-ai.md), [controllers](docs/controllers.md) |
 | [`debug/README.md`](debug/README.md) | Every problem we hit while building, and how we fixed it |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed, and when |
 | [`include/config.h`](include/config.h) | **Every setting in one file**: pins, Wi-Fi name, servo limits, timings |
