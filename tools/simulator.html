@@ -148,6 +148,7 @@
     height: 100%;
     display: block;
     cursor: grab;
+    touch-action: none; /* the canvas handles drag and pinch itself */
   }
   #simCanvas:active { cursor: grabbing; }
   .viewport-overlay-left {
@@ -318,6 +319,88 @@
     font-size: 12.5px;
   }
   .stl-slot input[type="file"] { font-size: 11.5px; color: var(--muted); max-width: 220px; }
+
+  /* Touch hint is shown instead of the mouse hint on touch screens */
+  .hint-touch { display: none; }
+
+  /* ---------- Tablet and small laptop: 3D view + gaits side by side,
+     servo panel under the 3D view ---------- */
+  @media (max-width: 1100px) {
+    .brand-badge { display: none; }
+    .workspace {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-areas: "view right" "left right";
+    }
+    .viewport { grid-area: view; }
+    .sidebar-right { grid-area: right; }
+    .sidebar-left {
+      grid-area: left;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      border-right: none;
+      border-top: 1px solid var(--panel-border);
+    }
+    .sidebar-left > .card { flex: 1 1 240px; }
+  }
+
+  /* ---------- Phone, phone in landscape, any short window: a scrolling page.
+     The 3D view sticks to the top so the robot stays in sight while you
+     tap gaits and move sliders below it. The two panels sit side by side
+     when there is room (landscape), and stack when there is not. ---------- */
+  @media (max-width: 720px), (max-height: 520px) {
+    body { height: auto; min-height: 100vh; min-height: 100svh; overflow: visible; }
+    header {
+      height: auto;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .header-right { flex-wrap: wrap; gap: 6px; }
+    /* 1px gaps over the border colour draw the dividers in both arrangements */
+    .workspace {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1px;
+      background: var(--panel-border);
+    }
+    .viewport {
+      order: 0;
+      flex: 0 0 100%;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      height: clamp(200px, 46vh, 440px);
+      height: clamp(200px, 46svh, 440px);
+    }
+    .sidebar-right, .sidebar-left { flex: 1 1 320px; overflow: visible; border: none; }
+    .sidebar-right { order: 1; }
+    .sidebar-left { order: 2; flex-direction: column; flex-wrap: nowrap; }
+    .sidebar-left > .card { flex: none; }
+    /* Camera presets: one swipeable row instead of a wall of buttons */
+    .viewport-overlay-left { right: 12px; }
+    .cam-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .cam-bar::-webkit-scrollbar { display: none; }
+    .overlay-btn { flex-shrink: 0; }
+    .viewport-overlay-bottom { flex-wrap: wrap; gap: 6px; }
+    .cli-bar {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    #cliInput { min-width: 0; font-size: 16px; } /* 16px stops iOS zooming in on focus */
+    #cliLog { min-width: 0; width: 100%; text-align: left; }
+  }
+
+  /* ---------- Touch screens: finger-sized targets ---------- */
+  @media (pointer: coarse) {
+    .gait-btn, .overlay-btn, .stl-btn { min-height: 44px; }
+    input[type="range"] { height: 32px; }
+    .hint-mouse { display: none; }
+    .hint-touch { display: inline; }
+  }
 </style>
 </head>
 <body>
@@ -390,7 +473,7 @@
       </div>
     </div>
     <div class="viewport-overlay-bottom">
-      <div class="hint-box">🖱️ Left-Drag: Orbit 360° (Up to 90° Top View) • Right-Drag / Shift-Drag: Pan • Scroll: Zoom</div>
+      <div class="hint-box"><span class="hint-mouse">🖱️ Left-Drag: Orbit 360° (Up to 90° Top View) • Right-Drag / Shift-Drag: Pan • Scroll: Zoom</span><span class="hint-touch">Drag: orbit • Pinch: zoom • Two fingers: pan</span></div>
       <div class="hint-box" id="poseMathBox">Pos: (0.0, 0.0) mm | Yaw: 0.0°</div>
     </div>
   </div>
@@ -805,8 +888,10 @@ let camYawDeg = 25;
 let camPitchDeg = 35;
 let camDist = 260;
 let panOffset = { x: 0, y: 24, z: 0 };
-let dragMode = null; // "orbit" or "pan"
+let dragMode = null; // "orbit", "pan" or "pinch"
 let lastMouse = { x: 0, y: 0 };
+const activePointers = new Map(); // pointerId -> {x, y}, for touch gestures
+let pinch = null; // two-finger gesture state: { spread, mid, dist }
 
 function syncCameraUI() {
   document.getElementById("pitchSlider").value = Math.round(camPitchDeg);
@@ -817,27 +902,76 @@ function syncCameraUI() {
 }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("mousedown", (e) => {
-  dragMode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
-  lastMouse = { x: e.clientX, y: e.clientY };
-});
-window.addEventListener("mouseup", () => dragMode = null);
-window.addEventListener("mousemove", (e) => {
-  if (!dragMode) return;
-  const dx = e.clientX - lastMouse.x;
-  const dy = e.clientY - lastMouse.y;
-  lastMouse = { x: e.clientX, y: e.clientY };
-
-  if (dragMode === "orbit") {
+// Pointer Events give mouse, pen and touch one code path:
+// mouse or one finger = orbit; right-drag, Shift-drag or two fingers = pan;
+// wheel or pinch = zoom.
+function applyDrag(dx, dy, mode) {
+  if (mode === "orbit") {
     camYawDeg = ((camYawDeg - dx * 0.45 + 540) % 360) - 180;
-    // Dragging mouse DOWN/UP tilts elevation smoothly from -15° up to +90° Top-Down!
+    // Dragging DOWN/UP tilts elevation smoothly from -15° up to +90° Top-Down!
     camPitchDeg = Math.max(-15, Math.min(90, camPitchDeg + dy * 0.45));
     syncCameraUI();
   } else {
     panOffset.x -= dx * 0.25;
     panOffset.y += dy * 0.25;
   }
+}
+
+function twoFingerState() {
+  const [a, b] = [...activePointers.values()];
+  return {
+    spread: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+    mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    dist: camDist,
+  };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  // Keep receiving moves when the drag leaves the canvas (capture can fail
+  // for a pointer the browser no longer tracks; the gesture still works)
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (activePointers.size === 1) {
+    dragMode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
+    lastMouse = { x: e.clientX, y: e.clientY };
+  } else if (activePointers.size === 2) {
+    dragMode = "pinch";
+    pinch = twoFingerState();
+  }
 });
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (dragMode === "pinch") {
+    if (activePointers.size < 2) return;
+    const now = twoFingerState();
+    camDist = Math.max(100, Math.min(550, pinch.dist * (pinch.spread / now.spread)));
+    applyDrag(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y, "pan");
+    pinch.mid = now.mid;
+    return;
+  }
+  if (!dragMode) return;
+  applyDrag(e.clientX - lastMouse.x, e.clientY - lastMouse.y, dragMode);
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+
+function endPointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 1 && dragMode === "pinch") {
+    // One finger lifted: keep orbiting with the finger that is still down.
+    const [p] = activePointers.values();
+    dragMode = "orbit";
+    lastMouse = { x: p.x, y: p.y };
+    pinch = null;
+  } else if (activePointers.size === 0) {
+    dragMode = null;
+    pinch = null;
+  }
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
 
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
