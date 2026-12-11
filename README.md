@@ -1,6 +1,6 @@
 # 🥥 Coconut: a walking robot you can build
 
-<!-- Photo / GIF goes here, e.g. ![Coconut walking](docs/media/coconut.gif) -->
+<p align="center"><img src="docs/media/coconut.gif" width="360" alt="Coconut spinning in place, seen from above"></p>
 
 Coconut is a small **4-legged robot dog** with 8 servo motors, a face on a tiny OLED screen, and a control app on your phone. It runs on a **Seeed XIAO ESP32-S3** and is programmed in C++ with **PlatformIO**.
 
