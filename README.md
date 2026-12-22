@@ -8,7 +8,7 @@ https://github.com/user-attachments/assets/f6ead991-565d-49ca-a716-d470b20680d7
 
 Coconut is a small **4-legged robot dog** with 8 servo motors, a face on a tiny OLED screen, and a control app on your phone. It runs on a **Seeed XIAO ESP32-S3** and is programmed in C++ with **PlatformIO**.
 
-> **Credit:** Coconut is my build of the open-source [Sesame Robot](https://github.com/dorianborian/sesame-robot) by dorianborian, extended with emotion moves, Bluetooth gamepad control and property tests. Licensed under [Apache-2.0](LICENSE), like the original.
+> **Credit:** The original robot is the [Sesame Robot](https://github.com/dorianborian/sesame-robot), designed by Dorian ([dorianborian](https://github.com/dorianborian)). Coconut is my build of it, with a body from [Oreo](https://github.com/grim0000/oreo) by Sunil J. I added emotion moves, Bluetooth gamepad control and property tests. Licensed under [Apache-2.0](LICENSE), like the original.
 
 ## What can it do?
 
@@ -86,4 +86,4 @@ Besides the phone: a Bluetooth gamepad, the **Coconut Remote** (a board you tilt
 
 ## License and credit
 
-Apache-2.0, see [LICENSE](LICENSE). Built on the open-source [Sesame Robot](https://github.com/dorianborian/sesame-robot) by dorianborian.
+Apache-2.0, see [LICENSE](LICENSE). Built on the open-source [Sesame Robot](https://github.com/dorianborian/sesame-robot) by Dorian (dorianborian), with a body from [Oreo](https://github.com/grim0000/oreo) by Sunil J.
